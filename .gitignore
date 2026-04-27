@@ -1,0 +1,29 @@
+# Build output
+target/
+*.class
+build/
+dist/
+
+# IDE
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+.DS_Store
+
+# Logs
+logs/
+*.log
+
+# Environment / secrets — NEVER commit
+.env
+.env.local
+.env.*.local
+*.env
+
+# Allow example templates
+!.env.example
+
+# OS
+Thumbs.db

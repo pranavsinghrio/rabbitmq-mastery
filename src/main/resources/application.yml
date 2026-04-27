@@ -1,0 +1,35 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: rabbitmq-mastery
+
+  output:
+    ansi:
+      enabled: ALWAYS   # keep colours when launched via `mvn spring-boot:run` / IntelliJ runner
+
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    # Publisher confirms tell us the broker actually accepted the message.
+    # Combined with publisher-returns, we can detect unroutable messages.
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    listener:
+      simple:
+        # Manual ack lets the consumer decide ack vs nack vs reject (used in Phase 3+).
+        acknowledge-mode: auto
+        prefetch: 10
+        concurrency: 1
+        max-concurrency: 5
+        retry:
+          enabled: false   # Phase 8 will turn this on with backoff
+
+logging:
+  level:
+    root: INFO
+    com.learning.rabbitmq: DEBUG
+    org.springframework.amqp: INFO

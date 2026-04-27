@@ -1,0 +1,3191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>RabbitMQ Mastery — Phase-by-Phase Testing Guide</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.45;
+    color: #222;
+    margin: 0;
+  }
+  h1 { font-size: 22pt; color: #c2185b; margin: 0 0 4mm; border-bottom: 3px solid #c2185b; padding-bottom: 3mm; }
+  h2 { font-size: 15pt; color: #1565c0; margin: 9mm 0 3mm; border-left: 5px solid #1565c0; padding-left: 4mm; page-break-after: avoid; }
+  h3 { font-size: 12pt; color: #2e7d32; margin: 6mm 0 2mm; page-break-after: avoid; }
+  h4 { font-size: 10.5pt; color: #444; margin: 4mm 0 1.5mm; page-break-after: avoid; }
+  p  { margin: 2mm 0; }
+  pre {
+    background: #1e1e1e;
+    color: #f5f5f5;
+    padding: 3mm 4mm;
+    border-radius: 4px;
+    font-size: 8.5pt;
+    line-height: 1.3;
+    overflow-x: auto;
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    white-space: pre-wrap;
+    word-break: break-all;
+    page-break-inside: avoid;
+  }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; background: #eef1f5; padding: 1px 4px; border-radius: 3px; font-size: 9.2pt; }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  table { width: 100%; border-collapse: collapse; margin: 3mm 0; font-size: 9.5pt; page-break-inside: avoid; }
+  th, td { border: 1px solid #cdd5e0; padding: 2mm 3mm; text-align: left; vertical-align: top; }
+  th { background: #f0f4fa; font-weight: 600; }
+  tr:nth-child(even) td { background: #fafbfd; }
+  .toc { background: #f7f9fc; border: 1px solid #cdd5e0; border-radius: 5px; padding: 4mm 6mm; margin: 4mm 0; }
+  .toc ol { margin: 2mm 0 0 4mm; padding: 0; }
+  .toc li { margin: 1mm 0; }
+  .callout {
+    border-left: 4px solid #ef6c00;
+    background: #fff7ed;
+    padding: 3mm 4mm;
+    margin: 3mm 0;
+    border-radius: 3px;
+    font-size: 9.5pt;
+    page-break-inside: avoid;
+  }
+  .callout.tip { border-left-color: #2e7d32; background: #f1f8f1; }
+  .callout.warn { border-left-color: #c62828; background: #fdecea; }
+  .phase {
+    page-break-before: always;
+    background: #f8fafe;
+    border: 1px solid #d8e3f1;
+    border-radius: 6px;
+    padding: 5mm 7mm 6mm;
+    margin-top: 3mm;
+  }
+  .phase:first-of-type { page-break-before: auto; }
+  .badge {
+    display: inline-block;
+    background: #1565c0;
+    color: white;
+    padding: 1mm 3mm;
+    border-radius: 12px;
+    font-size: 9pt;
+    font-weight: 600;
+    margin-right: 3mm;
+  }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: 28% 72%;
+    border: 1px solid #cdd5e0;
+    border-radius: 4px;
+    overflow: hidden;
+    font-size: 9.5pt;
+    margin: 2mm 0 4mm;
+  }
+  .meta-grid > div { padding: 2mm 3mm; border-bottom: 1px solid #e5ebf3; }
+  .meta-grid > div:nth-child(odd) { background: #f0f4fa; font-weight: 600; }
+  .meta-grid > div:nth-last-child(-n+2) { border-bottom: none; }
+  .ok { color: #2e7d32; font-weight: 600; }
+  .no { color: #c62828; font-weight: 600; }
+  ul, ol { margin: 2mm 0; padding-left: 6mm; }
+  li { margin: 1mm 0; }
+  hr { border: none; border-top: 1px dashed #ccc; margin: 5mm 0; }
+  .small { font-size: 9pt; color: #555; }
+  .step-num {
+    display: inline-block;
+    width: 7mm; height: 7mm;
+    background: #1565c0; color: white;
+    border-radius: 50%;
+    text-align: center;
+    line-height: 7mm;
+    font-weight: 700;
+    margin-right: 2mm;
+    font-size: 9.5pt;
+  }
+  .header-strip { color: #555; font-size: 9pt; margin: 0; }
+</style>
+</head>
+<body>
+
+<!-- ============================================================== -->
+<!-- ============   PART I — RABBITMQ THEORY (NEW)   ============== -->
+<!-- ============================================================== -->
+
+<h1>Part I — RabbitMQ Theory (Beginner to Advanced)</h1>
+<p class="header-strip">Plain-English theory for everything you need to know about RabbitMQ before touching the code. Each topic has a simple definition, a real-life example, and a project example mapped to this Spring Boot project.</p>
+
+<div class="toc">
+  <strong>What you'll learn in Part I</strong>
+  <ol>
+    <li>What RabbitMQ is, why we use it, and what problem it solves</li>
+    <li>Core concepts — queue, exchange, binding, binding key, routing key, producer, consumer</li>
+    <li>How RabbitMQ works internally (full message flow)</li>
+    <li>Types of exchanges (fanout, direct, topic, headers)</li>
+    <li>Queue types and use cases</li>
+    <li>Important features (ack, durability, persistence, prefetch, retry, DLQ, TTL, ordering)</li>
+    <li>Worker queue concept</li>
+    <li>Error handling flow</li>
+    <li>Real-world system design example</li>
+  </ol>
+</div>
+
+<!-- ============   1. INTRODUCTION   ============ -->
+<div class="phase">
+<h2>1. Introduction to RabbitMQ</h2>
+
+<h3>What is RabbitMQ?</h3>
+<p>RabbitMQ is a <strong>message broker</strong>. The easiest way to picture it is a <strong>post office</strong> for software programs.</p>
+<ul>
+  <li>When you write a letter, you do not deliver it yourself. You drop it at the post office. The post office finds the right address and delivers it.</li>
+  <li>RabbitMQ does the same thing for software. One program drops a "message" into RabbitMQ. RabbitMQ keeps it safe, finds the right "mailbox" (queue), and delivers it to the right program.</li>
+</ul>
+<p>In one technical line: RabbitMQ is open-source software that implements the <strong>AMQP</strong> protocol (Advanced Message Queuing Protocol) and lets two or more programs talk to each other without calling each other directly.</p>
+
+<h3>Why do we use it?</h3>
+<ul>
+  <li>To make our app <strong>fast for the user</strong> — heavy work happens in the background.</li>
+  <li>To make our app <strong>more reliable</strong> — if one service is down, messages wait in the queue.</li>
+  <li>To make our app <strong>easier to extend</strong> — we can add new services that listen, without changing the code that publishes.</li>
+</ul>
+
+<h3>The problem RabbitMQ solves: tight coupling vs async communication</h3>
+
+<h4>Without RabbitMQ — tight coupling (services call each other directly)</h4>
+<pre><code>[ Order Service ] ──HTTP call──&gt; [ Email Service     ]
+                  ──HTTP call──&gt; [ Inventory Service ]
+                  ──HTTP call──&gt; [ SMS Service       ]</code></pre>
+<p>Problems:</p>
+<ul>
+  <li>If <em>Email Service</em> is slow, <em>Order Service</em> is slow too — the user waits.</li>
+  <li>If <em>SMS Service</em> crashes, the order placement <strong>fails</strong>.</li>
+  <li>Order Service must know the network address of every other service.</li>
+  <li>Adding a new "Audit Service" means changing Order Service code.</li>
+</ul>
+
+<h4>With RabbitMQ — loose coupling, async communication</h4>
+<pre><code>[ Order Service ] ──publish──&gt; [ RabbitMQ ] ──deliver──&gt; [ Email Service     ]
+                                              ──deliver──&gt; [ Inventory Service ]
+                                              ──deliver──&gt; [ SMS Service       ]
+                                              ──deliver──&gt; [ Audit Service     ]  ← added later</code></pre>
+<p>Benefits:</p>
+<ul>
+  <li>Order Service finishes in milliseconds — it just gives the message to RabbitMQ and returns.</li>
+  <li>If Email Service is slow, the order is still placed. Email is processed when Email Service catches up.</li>
+  <li>If SMS Service crashes, messages wait in its queue. They are processed when it restarts.</li>
+  <li>Adding Audit Service = bind a new queue. No change to Order Service.</li>
+</ul>
+
+<div class="callout tip">
+  <strong>One-line summary.</strong> Without a broker, services depend on each other (synchronous, fragile).
+  With RabbitMQ, services depend only on the broker (asynchronous, robust).
+</div>
+
+<h3>Project example</h3>
+<p>In <strong>Phase 10</strong> of this project, the Order Service publishes <code>order.created</code> to RabbitMQ and returns HTTP 200 in &lt; 10 ms. The Payment Service and Notification Service consume independently. If the Payment Service is offline, the user still gets HTTP 200 immediately. The order events wait safely in <code>phase10.payment.queue</code> until the Payment Service is back.</p>
+</div>
+
+<!-- ============   2. CORE CONCEPTS   ============ -->
+<div class="phase">
+<h2>2. Core Concepts</h2>
+
+<p>These seven concepts are the alphabet of RabbitMQ. Once you know them, everything else is just combinations.</p>
+
+<h3>2.1 Queue</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>Simple definition</td><td>A line of messages waiting to be processed. First in, first out (FIFO).</td></tr>
+  <tr><td>How it works inside</td><td>The broker keeps an ordered list of messages with a name. Messages can live in RAM or on disk. When a consumer is ready, the broker hands one out.</td></tr>
+  <tr><td>Real-life example</td><td>The line at a bank counter. People stand in order. The teller serves the first person, then the next.</td></tr>
+  <tr><td>Project example</td><td><code>phase1.basic.queue</code> — messages from <code>BasicProducer</code> wait here until <code>BasicConsumer</code> reads them.</td></tr>
+</table>
+
+<h3>2.2 Exchange</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>Simple definition</td><td>A "router" inside RabbitMQ. It receives messages from producers and decides which queue(s) get them.</td></tr>
+  <tr><td>How it works inside</td><td>Producers do NOT send to a queue directly. They send to an exchange + a routing key. The exchange checks its bindings and copies the message to matching queue(s).</td></tr>
+  <tr><td>Real-life example</td><td>A sorting machine in the post office. It looks at the address sticker and decides which truck to put the parcel on.</td></tr>
+  <tr><td>Project example</td><td><code>notifications.fanout</code> (Phase 4), <code>logs.direct</code> (Phase 5), <code>ecommerce.topic</code> (Phase 6) — three exchanges with three different routing rules.</td></tr>
+</table>
+
+<h3>2.3 Binding</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>Simple definition</td><td>A connection between an exchange and a queue. It tells the exchange "send messages to this queue when this rule matches".</td></tr>
+  <tr><td>How it works inside</td><td>Stored in the broker as a tuple: <em>(exchange, queue, routing-key-pattern)</em>. Created by the AMQP frame <code>queue.bind</code>.</td></tr>
+  <tr><td>Real-life example</td><td>A forwarding rule at the post office: "All letters with stamp 'urgent' should go to PO Box 42."</td></tr>
+  <tr><td>Project example</td><td>In Phase 4, three bindings connect the fanout exchange to email, sms, and push queues. In Phase 5, three bindings each carry a binding key (<code>info</code>, <code>warning</code>, <code>error</code>).</td></tr>
+</table>
+
+<h3>2.4 Binding Key</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>Simple definition</td><td>The key (or pattern) attached to a binding. The exchange compares it with the message's routing key.</td></tr>
+  <tr><td>How it works inside</td><td>Just a string stored on the binding. In direct exchanges it must match exactly. In topic exchanges it can use wildcards <code>*</code> and <code>#</code>.</td></tr>
+  <tr><td>Real-life example</td><td>The rule "letters with ZIP = 110001" → mailbox A. "ZIP = 110001" is the binding key.</td></tr>
+  <tr><td>Project example</td><td>Phase 5 binding key <code>error</code> for the error queue. Phase 6 binding key <code>order.#</code> for the order queue.</td></tr>
+</table>
+
+<h3>2.5 Routing Key</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>Simple definition</td><td>A label set by the producer when publishing a message. The exchange uses it to find matching bindings.</td></tr>
+  <tr><td>How it works inside</td><td>Sent inside the AMQP frame <code>basic.publish(exchange, routing_key, body)</code>. A small string.</td></tr>
+  <tr><td>Real-life example</td><td>The address you write on a parcel. The post office reads it to decide which delivery zone.</td></tr>
+  <tr><td>Project example</td><td>Phase 5 producer sends with routing key <code>error</code>. Phase 6 producer sends with routing key <code>order.payment.success</code>.</td></tr>
+</table>
+
+<div class="callout tip"><strong>Binding key vs routing key (often confused).</strong>
+<ul>
+  <li><strong>Binding key</strong> = the rule on the binding (lives on the broker).</li>
+  <li><strong>Routing key</strong> = the label on the message (set by the producer for each send).</li>
+</ul>
+The exchange matches the routing key against all binding keys. If a binding key matches → the message is copied to that binding's queue.
+</div>
+
+<h3>2.6 Producer</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>Simple definition</td><td>A program that sends messages.</td></tr>
+  <tr><td>How it works inside</td><td>Opens a TCP connection to the broker. Opens a channel (a lightweight virtual connection inside the TCP one). Sends <code>basic.publish</code> AMQP frames. Does not know or care who consumes.</td></tr>
+  <tr><td>Real-life example</td><td>Someone dropping a letter into a post box.</td></tr>
+  <tr><td>Project example</td><td><code>BasicProducer</code> (Phase 1), <code>NotificationProducer</code> (Phase 4), <code>OrderService</code> (Phase 10).</td></tr>
+</table>
+
+<h3>2.7 Consumer</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>Simple definition</td><td>A program that receives and processes messages.</td></tr>
+  <tr><td>How it works inside</td><td>Opens a connection + channel. Sends <code>basic.consume</code> to subscribe to a queue. Broker pushes messages to the consumer using <code>basic.deliver</code>. Consumer must ack when done.</td></tr>
+  <tr><td>Real-life example</td><td>The person who opens the mailbox and reads the letters one by one.</td></tr>
+  <tr><td>Project example</td><td><code>BasicConsumer</code>, <code>WorkerA</code>/<code>WorkerB</code>, <code>EmailNotifier</code>, <code>PaymentService</code>, etc.</td></tr>
+</table>
+</div>
+
+<!-- ============   3. INTERNAL FLOW   ============ -->
+<div class="phase">
+<h2>3. How RabbitMQ Works Internally</h2>
+
+<p>Step by step, from the moment your app starts up to the moment a consumer finishes a message:</p>
+
+<ol>
+  <li><strong>App starts</strong>. Spring AMQP opens a TCP connection to the broker (default <code>localhost:5672</code>).</li>
+  <li><strong>Channels</strong> are opened on top of the connection. Channels are cheap; multiplexing N channels on 1 TCP socket avoids socket exhaustion.</li>
+  <li><strong>Topology declared</strong>. <code>RabbitAdmin</code> looks at every <code>Queue</code> / <code>Exchange</code> / <code>Binding</code> bean and sends <code>queue.declare</code>, <code>exchange.declare</code>, <code>queue.bind</code> AMQP frames so the broker has the right setup.</li>
+  <li><strong>Producer publishes</strong>. <code>rabbitTemplate.convertAndSend(...)</code> is called.</li>
+  <li><strong>JSON conversion</strong>. <code>Jackson2JsonMessageConverter</code> turns the Java object into JSON bytes and adds headers like <code>content_type=application/json</code>, <code>delivery_mode=2</code> (persistent by default).</li>
+  <li><strong>AMQP frame sent</strong>. <code>basic.publish(exchange, routing_key, body)</code> goes over the channel.</li>
+  <li><strong>Broker routes</strong>. The broker finds all bindings of that exchange whose binding key matches the routing key. For each match, it queues a copy of the message.</li>
+  <li><strong>Storage</strong>. If queue is durable + message is persistent, the body is written to disk. Otherwise it stays in RAM.</li>
+  <li><strong>Consumer subscribes</strong>. At startup, every <code>@RabbitListener</code> sends a <code>basic.consume</code> with a unique consumer tag.</li>
+  <li><strong>Broker pushes</strong>. The broker sends <code>basic.deliver(delivery_tag, body)</code> to a subscribed consumer.</li>
+  <li><strong>Listener method runs</strong>. Spring AMQP deserialises JSON back into the Java type the method expects.</li>
+  <li><strong>Ack / nack</strong>. On success, the listener container sends <code>basic.ack(delivery_tag)</code>. On failure, it sends <code>basic.nack</code> (or routes to DLQ if configured).</li>
+  <li><strong>Broker removes</strong> the message once acked.</li>
+</ol>
+
+<h3>End-to-end diagram</h3>
+<pre><code>   Producer App                       RabbitMQ Broker                    Consumer App
+   ----------                          ---------------                     -----------
+       |                                       |                                |
+       |   basic.publish(ex, key, body)        |                                |
+       |--------------------------------------&gt;|                                |
+       |                                       | route via bindings             |
+       |                                       |  -&gt; queue                      |
+       |                                       |  -&gt; (disk if persistent)       |
+       |                                       |                                |
+       |                                       |   basic.deliver(tag, body)     |
+       |                                       |-------------------------------&gt;|
+       |                                       |                                |
+       |                                       |&lt;------------------------------ |
+       |                                       |   basic.ack(tag)               |
+       |                                       |                                |
+       |                                       | remove from queue              |</code></pre>
+
+<div class="callout"><strong>Key idea.</strong> The producer never speaks to the consumer. The broker is the only thing in the middle. Both sides only know the broker.</div>
+</div>
+
+<!-- ============   4. EXCHANGE TYPES   ============ -->
+<div class="phase">
+<h2>4. Types of Exchanges</h2>
+
+<p>The exchange type decides the routing rule. There are four types.</p>
+
+<h3>4.1 Fanout Exchange</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>Definition</td><td>Copies every incoming message to every bound queue. Routing key is ignored.</td></tr>
+  <tr><td>When to use</td><td>You want to broadcast the same event to many consumers (each in its own queue).</td></tr>
+  <tr><td>Real-world example</td><td>A TV broadcaster. The same channel signal is sent to every TV in the city. The TVs do not need to "subscribe" by name.</td></tr>
+  <tr><td>Project example</td><td>Phase 4. <code>notifications.fanout</code> → email queue + sms queue + push queue. One <code>POST /api/v1/phase4/notify</code> hits all three notifiers.</td></tr>
+</table>
+<pre><code>             ┌─── email.queue
+publish ──&gt;  fanout exchange  ─┼─── sms.queue
+             └─── push.queue</code></pre>
+
+<h3>4.2 Direct Exchange</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>Definition</td><td>Routes by EXACT match between routing key and binding key.</td></tr>
+  <tr><td>When to use</td><td>You have flat labels and each label has a clearly named queue. Log levels, regions, status codes.</td></tr>
+  <tr><td>Real-world example</td><td>A mail sorter that routes by ZIP code. Each ZIP corresponds to one delivery zone.</td></tr>
+  <tr><td>Project example</td><td>Phase 5. <code>logs.direct</code> with three bindings: <code>info</code>, <code>warning</code>, <code>error</code>. A message with routing key <code>error</code> goes only to <code>phase5.error.queue</code>.</td></tr>
+</table>
+
+<h3>4.3 Topic Exchange</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>Definition</td><td>Routes by PATTERN match. Routing keys are dotted strings (e.g., <code>order.payment.success</code>). Bindings can use wildcards <code>*</code> (one word) and <code>#</code> (zero or more words).</td></tr>
+  <tr><td>When to use</td><td>You want consumers to subscribe to event categories.</td></tr>
+  <tr><td>Real-world example</td><td>Magazine subscriptions. "Send me anything starting with sports.*". "Send me anything ending in .india".</td></tr>
+  <tr><td>Project example</td><td>Phase 6. <code>order.#</code> → all order events. <code>*.payment.*</code> → any payment event. <code>#</code> → catch-all audit.</td></tr>
+</table>
+
+<h3>4.4 Headers Exchange (rarely used)</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>Definition</td><td>Routes based on message headers (key-value pairs) instead of routing keys.</td></tr>
+  <tr><td>When to use</td><td>When you need complex multi-attribute matching that wildcards cannot express. Configurable as <code>x-match: all</code> (every header must match) or <code>x-match: any</code> (any header matches).</td></tr>
+  <tr><td>Real-world example</td><td>A parcel sorter that reads metadata stickers — "priority=high AND fragile=true" — and routes accordingly, ignoring the address.</td></tr>
+  <tr><td>Project example</td><td>Not used in this project (most real systems pick fanout / direct / topic). Added here for completeness.</td></tr>
+</table>
+
+<h3>Quick comparison</h3>
+<table>
+  <tr><th>Exchange</th><th>Routing rule</th><th>Use case</th><th>Phase</th></tr>
+  <tr><td>fanout</td><td>copy to ALL bound queues</td><td>broadcast</td><td>4</td></tr>
+  <tr><td>direct</td><td>EXACT routing-key match</td><td>flat labels</td><td>5</td></tr>
+  <tr><td>topic</td><td>PATTERN match with <code>*</code> / <code>#</code></td><td>category-based subscription</td><td>6</td></tr>
+  <tr><td>headers</td><td>match on header attributes</td><td>complex multi-attribute</td><td>—</td></tr>
+  <tr><td>(default <code>""</code>)</td><td>routing-key = queue name</td><td>simple direct-to-queue</td><td>1, 2, 3, 7, 8, 9</td></tr>
+</table>
+</div>
+
+<!-- ============   5. QUEUE TYPES   ============ -->
+<div class="phase">
+<h2>5. Queue Types and Use Cases</h2>
+
+<h3>5.1 Simple Queue</h3>
+<ul>
+  <li><strong>What it is.</strong> The plainest queue. One name, one or more consumers, no special features.</li>
+  <li><strong>Use case.</strong> Anytime you just need "produce → consume" with no advanced behaviour.</li>
+  <li><strong>Real-life example.</strong> A single notepad shared between writer and reader. Writer adds a line, reader reads the next line.</li>
+  <li><strong>Project example.</strong> <code>phase1.basic.queue</code>.</li>
+</ul>
+
+<h3>5.2 Work Queue (Task Queue)</h3>
+<ul>
+  <li><strong>What it is.</strong> A queue used to distribute long tasks among multiple workers. Usually paired with manual ack and prefetch=1 for fairness.</li>
+  <li><strong>Use case.</strong> Background jobs — sending emails, generating PDFs, resizing images, ML predictions.</li>
+  <li><strong>Real-life example.</strong> A restaurant kitchen. Orders come in. Multiple chefs pull one order at a time, finish it, then pull the next.</li>
+  <li><strong>Project example.</strong> <code>phase3.work.queue</code> with <code>WorkConsumer</code>. Tasks have a fake "costMillis" representing heavy work.</li>
+</ul>
+
+<h3>5.3 Durable Queue</h3>
+<ul>
+  <li><strong>What it is.</strong> A queue whose <em>definition</em> survives a broker restart.</li>
+  <li><strong>Important.</strong> Durable queue does NOT mean messages survive — for that you also need persistent messages (<code>delivery_mode=2</code>).</li>
+  <li><strong>Use case.</strong> Every production queue should be durable.</li>
+  <li><strong>Real-life example.</strong> A mailbox screwed to the wall. Even if the building's lights go out and back on, the mailbox stays.</li>
+  <li><strong>Project example.</strong> <code>phase9.durable.queue</code>; in fact every queue in this project is durable except <code>phase9.transient.queue</code> (kept non-durable on purpose for the demo).</li>
+</ul>
+
+<h3>5.4 Exclusive Queue</h3>
+<ul>
+  <li><strong>What it is.</strong> A queue that belongs to a single connection. Auto-deleted when that connection closes.</li>
+  <li><strong>Use case.</strong> Temporary reply queues for RPC, per-session notifications.</li>
+  <li><strong>Real-life example.</strong> A one-time phone number you give to a single customer for a single transaction. Thrown away after.</li>
+  <li><strong>Project example.</strong> Not used directly. Spring AMQP creates exclusive reply queues internally for <code>RabbitTemplate.sendAndReceive</code> if you ever do RPC.</li>
+</ul>
+</div>
+
+<!-- ============   6. IMPORTANT FEATURES   ============ -->
+<div class="phase">
+<h2>6. Important Features (Beginner → Advanced)</h2>
+
+<h3>6.1 Acknowledgment (Auto vs Manual)</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>What it is</td><td>How the consumer tells the broker "I'm done with this message; you can delete it."</td></tr>
+  <tr><td>Auto-ack</td><td>Spring acks automatically as soon as the listener method returns successfully.</td></tr>
+  <tr><td>Manual-ack</td><td>You call <code>channel.basicAck(deliveryTag, false)</code> yourself when you decide.</td></tr>
+  <tr><td>Why we use it</td><td>Manual ack is needed for long-running work where you want at-least-once delivery — if the worker crashes mid-task, the message is redelivered.</td></tr>
+  <tr><td>Real-life example</td><td><strong>Auto:</strong> signing for a parcel as soon as the courier hands it to you. <strong>Manual:</strong> opening the parcel, checking the contents, then signing.</td></tr>
+  <tr><td>Project usage</td><td>Phase 1, 2, 4, 5, 6, 9, 10 use auto. Phase 3 uses manual via the <code>manualAckListenerContainerFactory</code> bean.</td></tr>
+</table>
+
+<h3>6.2 Message Durability (queue / exchange)</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>What it is</td><td>Whether the queue/exchange definition survives a broker restart.</td></tr>
+  <tr><td>Why we use it</td><td>To keep the topology after maintenance restarts. Otherwise you'd have to re-declare everything by hand.</td></tr>
+  <tr><td>Real-life example</td><td>Mailbox screwed to the wall (durable) vs. cardboard box on the floor (non-durable).</td></tr>
+  <tr><td>Project usage</td><td>All queues + exchanges are <code>durable=true</code> except <code>phase9.transient.queue</code>.</td></tr>
+</table>
+
+<h3>6.3 Persistence (per-message)</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>What it is</td><td>Whether the message body is written to disk. Set via <code>delivery_mode=2</code> (persistent) or <code>1</code> (non-persistent).</td></tr>
+  <tr><td>Why we use it</td><td>So messages survive a broker crash. Without it, the body is RAM-only.</td></tr>
+  <tr><td>Real-life example</td><td>Writing the parcel's contents in a logbook. Even if the warehouse burns, the log records what was there.</td></tr>
+  <tr><td>Project usage</td><td>Default: Spring AMQP publishes with <code>delivery_mode=2</code>. Phase 9 explicitly demonstrates both modes.</td></tr>
+</table>
+
+<div class="callout warn">
+  <strong>Durability ≠ Persistence.</strong> Durable queue = queue definition survives. Persistent message = body survives. You need BOTH for messages to survive a broker restart. Phase 9 makes this concrete.
+</div>
+
+<h3>6.4 Prefetch Count (QoS)</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>What it is</td><td>The maximum number of unacknowledged messages a single consumer can hold at once.</td></tr>
+  <tr><td>Why we use it</td><td>Without it, the broker pushes all available messages to the first consumer that subscribes — even if it's slow. Other consumers starve.</td></tr>
+  <tr><td>Real-life example</td><td>A barista taking only 1 coffee order at a time (<code>prefetch=1</code>) vs. taking 50 and making them all (<code>prefetch=50</code>). The first is fairer when many baristas are working.</td></tr>
+  <tr><td>Project usage</td><td>Phase 3 sets <code>prefetch=1</code> on the manual-ack factory for fair work distribution. The default in <code>application.yml</code> is 10.</td></tr>
+</table>
+
+<h3>6.5 Load Balancing Between Consumers</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>What it is</td><td>RabbitMQ distributes messages across multiple consumers on the same queue using round-robin.</td></tr>
+  <tr><td>Why we use it</td><td>To scale throughput horizontally. More consumers = more capacity.</td></tr>
+  <tr><td>Real-life example</td><td>Three bank tellers serving one customer line. Each new customer goes to whichever teller is next in rotation.</td></tr>
+  <tr><td>Project usage</td><td>Phase 2 — <code>WorkerA</code> + <code>WorkerB</code> on the same <code>phase2.shared.queue</code>.</td></tr>
+</table>
+
+<h3>6.6 Retry Mechanism</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>What it is</td><td>Re-running a failed listener method instead of dropping the message.</td></tr>
+  <tr><td>Stateless retry</td><td>Retries happen in the consumer's memory. The broker only sees one delivery. Cannot survive consumer restart.</td></tr>
+  <tr><td>Stateful retry</td><td>Each retry is a real broker redelivery. Attempt count is tracked in headers. Survives consumer restart.</td></tr>
+  <tr><td>Real-life example</td><td>A parcel that didn't fit through the slot. The courier waits 5 min and tries again, then 15 min, then gives up and returns to depot.</td></tr>
+  <tr><td>Project usage</td><td>Phase 8 uses stateless retry (3 attempts, 500/1000/2000 ms backoff) with a <code>RepublishMessageRecoverer</code> sending exhausted messages to a DLQ.</td></tr>
+</table>
+
+<h3>6.7 Dead Letter Queue (DLQ)</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>What it is</td><td>A separate queue that receives messages that failed to be processed.</td></tr>
+  <tr><td>Triggers</td><td>(1) consumer rejects with <code>requeue=false</code> (e.g., <code>AmqpRejectAndDontRequeueException</code>). (2) message TTL expired. (3) queue length limit exceeded.</td></tr>
+  <tr><td>Why we use it</td><td>So bad messages do not block the main queue, and a human (or replay tool) can review them.</td></tr>
+  <tr><td>Real-life example</td><td>The "dead-letter office" at the post office. Letters with bad addresses are kept here for staff to review.</td></tr>
+  <tr><td>Project usage</td><td>Phase 7 — <code>phase7.main.queue</code> wired with <code>x-dead-letter-exchange=phase7.dlx</code>; failed messages land in <code>phase7.dlq</code>. Phase 8 uses a similar DLQ after retries are exhausted.</td></tr>
+</table>
+
+<h3>6.8 TTL (Time To Live)</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>What it is</td><td>An expiry timer on a message or a whole queue.</td></tr>
+  <tr><td>Per-message TTL</td><td>Set via <code>expiration</code> message property. Message disappears after N ms if not consumed.</td></tr>
+  <tr><td>Per-queue TTL</td><td>Set via <code>x-message-ttl</code> queue argument. Applies to every message in that queue.</td></tr>
+  <tr><td>Why we use it</td><td>So old messages don't pile up forever. Combined with DLQ, expired messages go to DLQ.</td></tr>
+  <tr><td>Real-life example</td><td>A coupon that expires after 30 days. After expiry, it's worthless.</td></tr>
+  <tr><td>Project usage</td><td>Not used in the basic phases, but you'd add <code>x-message-ttl</code> in any of the <code>QueueBuilder</code> calls.</td></tr>
+</table>
+
+<h3>6.9 Message Ordering</h3>
+<table>
+  <tr><th>Aspect</th><th>Explanation</th></tr>
+  <tr><td>What it is</td><td>The order in which messages are delivered.</td></tr>
+  <tr><td>Rule of thumb</td><td>One queue + one consumer = strict FIFO. Any other configuration breaks strict ordering.</td></tr>
+  <tr><td>What breaks ordering</td><td>Multiple consumers (round-robin), retries (failed messages re-queued at the head), publisher confirms with re-publish.</td></tr>
+  <tr><td>Real-life example</td><td>One bank teller serves people in order. Three bank tellers? Customer #5 might finish before #2 because their tellers are different speeds.</td></tr>
+  <tr><td>Project usage</td><td>Phase 2's round-robin demo shows that ordering is preserved <em>per-consumer</em> but not globally.</td></tr>
+</table>
+</div>
+
+<!-- ============   7. WORKER QUEUE   ============ -->
+<div class="phase">
+<h2>7. Worker Queue Concept</h2>
+
+<h3>What is a worker queue?</h3>
+<p>A worker queue (also called a "task queue") is a queue where:</p>
+<ol>
+  <li>The producer drops a "task".</li>
+  <li>One of several "workers" picks it up.</li>
+  <li>The worker processes the task — possibly slowly.</li>
+  <li>The worker acks when finished.</li>
+</ol>
+
+<h3>Why we use it</h3>
+<ul>
+  <li>To do <strong>heavy work in the background</strong> without making the user wait.</li>
+  <li>To <strong>scale horizontally</strong> — add more workers when the queue grows.</li>
+  <li>To <strong>survive worker crashes</strong> — if a worker dies mid-task, the message stays unacked and is redelivered to another worker.</li>
+</ul>
+
+<h3>Real-life examples</h3>
+<ul>
+  <li><strong>Email service</strong>: web app drops an email task. A worker picks it up, talks to SMTP, sends the email.</li>
+  <li><strong>Image upload</strong>: web app drops a "resize task". A worker picks it up, generates thumbnails.</li>
+  <li><strong>PDF generator</strong>: web app drops a "generate report" task. A worker creates the PDF, uploads to S3.</li>
+  <li><strong>Video transcoding</strong>: studios upload videos. Workers transcode in different formats in parallel.</li>
+</ul>
+
+<h3>Project example</h3>
+<p>Phase 3 is a textbook worker queue.</p>
+<pre><code>POST /api/v1/phase3/submit  {"task":"send-email","costMillis":2000,"shouldFail":false}
+   |
+   v
+WorkProducer publishes to phase3.work.queue
+   |
+   v
+WorkConsumer (manual ack, prefetch=1) picks one message at a time
+   |
+   v
+Thread.sleep(costMillis) simulates heavy work
+   |
+   v
+On success: channel.basicAck(deliveryTag)
+On failure: channel.basicNack(deliveryTag, requeue=...)</code></pre>
+
+<p>If you submit 5 long tasks at once, the worker chews through them one at a time. Add a second listener container (<code>concurrency: 2</code> in yaml) → throughput doubles.</p>
+</div>
+
+<!-- ============   8. ERROR HANDLING   ============ -->
+<div class="phase">
+<h2>8. Error Handling Flow</h2>
+
+<h3>What happens when a message fails?</h3>
+
+<h4>Default behaviour (DANGEROUS)</h4>
+<pre><code>Listener throws RuntimeException
+   |
+   v
+Spring AMQP catches it
+   |
+   v
+basic.nack(deliveryTag, requeue=true)
+   |
+   v
+Broker puts message back at the HEAD of the queue
+   |
+   v
+Same listener picks it up again ... fails ... nacks ... requeues ...
+   |
+   v
+INFINITE LOOP — also called a "poison message" loop.</code></pre>
+<p>Never ship code that does this. Either reject without requeue or wire a retry/DLQ.</p>
+
+<h4>Better: throw <code>AmqpRejectAndDontRequeueException</code></h4>
+<pre><code>Listener throws AmqpRejectAndDontRequeueException
+   |
+   v
+Spring AMQP nacks with requeue=false
+   |
+   v
+Broker checks the queue's x-dead-letter-exchange argument:
+   |
+   +-- if set     -> publish to DLX -> DLQ (good)
+   |
+   +-- if not set -> message is DROPPED (lost)</code></pre>
+
+<h4>Best: retry with backoff, then DLQ</h4>
+<pre><code>Listener throws
+   |
+   v
+RetryInterceptor catches, sleeps backoff_1 ms, calls listener again
+   |
+   v
+Listener throws again
+   |
+   v
+RetryInterceptor sleeps backoff_2 ms, calls listener third time
+   |
+   v
+Listener throws final time
+   |
+   v
+RepublishMessageRecoverer kicks in:
+   - publishes original message to retry.dlx
+   - stamps headers: x-exception-message, x-exception-stacktrace, x-original-routingKey
+   - acks the original delivery
+   |
+   v
+Message lands in retry.dlq for triage</code></pre>
+
+<h3>Real-life example</h3>
+<p>A delivery driver has a parcel that doesn't fit through the slot.</p>
+<ol>
+  <li>First time: leaves a note, comes back tomorrow (retry 1).</li>
+  <li>Second time: tries again next day (retry 2).</li>
+  <li>Third time: returns the parcel to the dead-letter office where staff investigate (DLQ).</li>
+</ol>
+
+<h3>Project mapping</h3>
+<table>
+  <tr><th>Phase</th><th>Pattern</th></tr>
+  <tr><td>Phase 3</td><td>Manual nack with requeue=true on first failure, requeue=false on second (basic retry-once).</td></tr>
+  <tr><td>Phase 7</td><td>Throw <code>AmqpRejectAndDontRequeueException</code> → broker dead-letters to <code>phase7.dlq</code>. <code>x-death</code> header preserved for forensics.</td></tr>
+  <tr><td>Phase 8</td><td>3 retries with exponential backoff (500/1000/2000 ms), then <code>RepublishMessageRecoverer</code> sends to <code>phase8.retry.dlq</code> with full exception headers.</td></tr>
+</table>
+
+<div class="callout tip">
+  <strong>Production rule.</strong> Always have a terminal sink for failures (DLQ). Never let a message "disappear silently" — at minimum log it; ideally route it somewhere a human can inspect.
+</div>
+</div>
+
+<!-- ============   9. REAL-WORLD SYSTEM DESIGN   ============ -->
+<div class="phase">
+<h2>9. Real-World System Design Example</h2>
+
+<h3>The problem</h3>
+<p>You run an e-commerce app. When a user places an order, the system must:</p>
+<ol>
+  <li>Save the order.</li>
+  <li>Run a payment.</li>
+  <li>Send a confirmation email.</li>
+  <li>Update inventory.</li>
+  <li>Send analytics events.</li>
+</ol>
+<p>If any of these is slow or fails, the user must NOT see an error — the order is placed, full stop. Failures should be retried in the background.</p>
+
+<h3>Without RabbitMQ — synchronous chain</h3>
+<pre><code>POST /orders
+   v
+OrderService.placeOrder()
+   v
+PaymentService.charge()         <-- 2-5 seconds
+   v
+EmailService.send()             <-- 1-2 seconds
+   v
+InventoryService.decrement()    <-- 500 ms
+   v
+AnalyticsService.send()         <-- 500 ms
+   v
+return HTTP 200                 <-- 4-8 seconds total!</code></pre>
+<p>The user waits. If any step fails, the entire request fails.</p>
+
+<h3>With RabbitMQ — asynchronous fan-out</h3>
+<pre><code>POST /orders
+   v
+OrderService.placeOrder()
+   |
+   +-- save the order to DB
+   |
+   +-- publish "order.created" event
+   |
+   v
+return HTTP 200    <-- &lt; 50 ms!
+
+(asynchronously, in parallel:)
+                                            ┌── PaymentService
+                                            │
+                  ecommerce.events  ───────►├── EmailService
+                  (topic exchange)          │
+                                            ├── InventoryService
+                                            │
+                                            └── AnalyticsService</code></pre>
+
+<h3>How this maps to the project (Phase 10)</h3>
+<table>
+  <tr><th>Step</th><th>Code</th></tr>
+  <tr><td>1. User clicks "Place Order"</td><td><code>POST /api/v1/orders</code> hits <code>Phase10Controller.placeOrder()</code>.</td></tr>
+  <tr><td>2. Controller calls service</td><td><code>OrderService.placeOrder(email, amount)</code> creates an <code>OrderCreated</code> event.</td></tr>
+  <tr><td>3. Service publishes event</td><td><code>rabbitTemplate.convertAndSend(EXCHANGE, "order.created", event)</code>.</td></tr>
+  <tr><td>4. Controller returns HTTP 200</td><td>The user sees success in &lt; 50 ms.</td></tr>
+  <tr><td>5. Payment runs async</td><td><code>PaymentService.onOrderCreated</code> is bound to <code>phase10.payment.queue</code> (binding key <code>order.created</code>).</td></tr>
+  <tr><td>6. Payment publishes outcome</td><td>Either <code>order.paid</code> or <code>order.payment_failed</code>.</td></tr>
+  <tr><td>7. Notification picks up outcome</td><td><code>NotificationService</code> is bound to <code>phase10.notification.queue</code> with TWO bindings (one per outcome key) and switches on the routing key.</td></tr>
+</table>
+
+<h3>What you gain</h3>
+<ul>
+  <li><strong>Latency:</strong> user sees success in milliseconds.</li>
+  <li><strong>Resilience:</strong> if Payment Service is down, orders are still placed; messages wait.</li>
+  <li><strong>Extensibility:</strong> want to add a "fraud check" step? Bind a new <code>fraud.queue</code> to <code>order.created</code>. Zero changes to OrderService.</li>
+  <li><strong>Observability:</strong> bind one queue with <code>#</code> to log every event for audit (Phase 6 pattern).</li>
+</ul>
+
+<div class="callout"><strong>Bottom line.</strong> Event-driven design with RabbitMQ turns a fragile linear chain into a robust, scalable, decoupled system. Every modern microservice architecture uses this pattern.</div>
+
+<p class="small">⮕ This section should be inserted before the existing API documentation. The next pages contain the original phase-by-phase testing guide for each of the 10 phases.</p>
+</div>
+
+<!-- ============================================================== -->
+<!-- ============   PART II — EXISTING TESTING GUIDE   ============ -->
+<!-- ============================================================== -->
+
+<h1>Part II — RabbitMQ Mastery: Phase-by-Phase Testing Guide</h1>
+<p class="header-strip">A complete walkthrough for the rabbitmq-mastery Spring Boot project. For each of the 10 phases: what it teaches, the exact request, the response, what to look for in logs and the management UI, and how to deepen the lesson.</p>
+
+<h2>Before you start</h2>
+
+<h3>1. Make sure RabbitMQ is running</h3>
+<pre><code># If you use Homebrew RabbitMQ:
+brew services start rabbitmq
+
+# Or, if you prefer Docker:
+docker compose up -d
+
+# Verify
+curl -u guest:guest http://localhost:15672/api/overview | head -c 80</code></pre>
+
+<h3>2. Start the application</h3>
+<pre><code>cd /Users/pranavsingh/IdeaProjects/rabbitmq-mastery
+mvn spring-boot:run | tee /tmp/rabbitmq-mastery.log</code></pre>
+<p>Wait for: <code>Started RabbitMqMasteryApplication in X seconds</code>.</p>
+
+<h3>3. Open these in two windows</h3>
+<ul>
+  <li><strong>Browser:</strong> <code>http://localhost:15672</code> (login: <code>guest</code> / <code>guest</code>)
+    <ul><li><strong>Queues</strong> tab → live message counts, consumers, prefetch, durability</li>
+    <li><strong>Exchanges</strong> tab → see exchange types and bindings</li></ul>
+  </li>
+  <li><strong>Terminal:</strong> tail the app log: <code>tail -F /tmp/rabbitmq-mastery.log</code></li>
+</ul>
+
+<div class="callout tip"><strong>Tip — replay requests anytime.</strong> Every <code>curl</code> in this guide is fully self-contained. Run it as many times as you want. The Postman collection at <code>postman/RabbitMQ-Mastery.postman_collection.json</code> has the same requests if you prefer a UI.</div>
+
+<h2>Quick map of all 10 phases</h2>
+<table>
+  <tr><th>#</th><th>Phase</th><th>Endpoint</th><th>Lesson</th></tr>
+  <tr><td>1</td><td>Basic Queue</td><td><code>POST /api/v1/phase1/publish</code></td><td>Default exchange, send + receive</td></tr>
+  <tr><td>2</td><td>Multiple Consumers</td><td><code>POST /api/v1/phase2/publish?count=N</code></td><td>Round-robin across workers</td></tr>
+  <tr><td>3</td><td>Work Queue + Manual Ack</td><td><code>POST /api/v1/phase3/submit</code></td><td>Manual ack, prefetch, retry-once</td></tr>
+  <tr><td>4</td><td>Fanout Exchange</td><td><code>POST /api/v1/phase4/notify</code></td><td>Broadcast to all queues</td></tr>
+  <tr><td>5</td><td>Direct Exchange</td><td><code>POST /api/v1/phase5/log</code></td><td>Exact-match routing key</td></tr>
+  <tr><td>6</td><td>Topic Exchange</td><td><code>POST /api/v1/phase6/publish</code></td><td>Wildcard pattern routing</td></tr>
+  <tr><td>7</td><td>Dead Letter Queue</td><td><code>POST /api/v1/phase7/publish</code></td><td>Failed messages → DLQ</td></tr>
+  <tr><td>8</td><td>Retry + Backoff</td><td><code>POST /api/v1/phase8/send</code></td><td>Exponential retry, then DLQ</td></tr>
+  <tr><td>9</td><td>Persistence</td><td><code>POST /api/v1/phase9/persistent</code> &amp; <code>/transient</code></td><td>What survives broker restart</td></tr>
+  <tr><td>10</td><td>Mini System</td><td><code>POST /api/v1/orders</code></td><td>Order → Payment → Notification flow</td></tr>
+</table>
+
+<!-- ================== PHASE 1 ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 1</span> Basic Queue (single producer → single consumer)</h2>
+
+<h3>What it teaches</h3>
+<p>The default exchange (the empty string <code>""</code>) lets you publish directly to a queue using its name as the routing key. The producer doesn't wait for the consumer; the consumer doesn't have to be alive when the message is sent. The queue buffers them in between.</p>
+
+<div class="meta-grid">
+  <div>Queue declared</div><div><code>phase1.basic.queue</code> (durable)</div>
+  <div>Exchange used</div><div>default <code>""</code> (built-in)</div>
+  <div>Ack mode</div><div>auto (Spring acks on listener return)</div>
+  <div>Code locations</div><div><code>phase01/config/Phase01Config.java</code>, <code>producer/BasicProducer.java</code>, <code>consumer/BasicConsumer.java</code>, <code>controller/Phase01Controller.java</code></div>
+</div>
+
+<h3><span class="step-num">1</span>Send a message</h3>
+<pre><code>curl -X POST http://localhost:8080/api/v1/phase1/publish \
+  -H 'Content-Type: application/json' \
+  -d '{"content":"hello rabbitmq"}'</code></pre>
+
+<h4>Expected response</h4>
+<pre><code>{
+  "status": "OK",
+  "message": "Message published to phase1.basic.queue",
+  "payload": { "messageId": "e5ccff71-fee5-418f-8ce5-b4c2b3d6e254" },
+  "timestamp": "2026-04-26T13:15:19Z"
+}</code></pre>
+
+<h3><span class="step-num">2</span>Watch the log</h3>
+<pre><code>[Phase1][Producer] -> queue=phase1.basic.queue messageId=e5ccff71-... content='hello rabbitmq'
+[Phase1][Consumer] <- queue=phase1.basic.queue messageId=e5ccff71-... content='hello rabbitmq'</code></pre>
+<p>Same <code>messageId</code> on both lines confirms end-to-end delivery. The producer thread is <code>nio-8080-exec-N</code> (Tomcat); the consumer thread is <code>ntContainer#0-N</code> (Spring AMQP listener container).</p>
+
+<h3><span class="step-num">3</span>Inspect in the management UI</h3>
+<ul>
+  <li><strong>Queues</strong> tab → click <code>phase1.basic.queue</code></li>
+  <li><strong>Features</strong> column should show <code>D</code> (durable)</li>
+  <li><strong>Consumers</strong> = 1, <strong>Ready</strong> = 0 (consumer drained instantly)</li>
+  <li>Click <strong>Get messages</strong> with <em>Ack mode: Nack message requeue=true</em> to peek without consuming</li>
+</ul>
+
+<h3><span class="step-num">4</span>Try negative test</h3>
+<pre><code>curl -X POST http://localhost:8080/api/v1/phase1/publish \
+  -H 'Content-Type: application/json' \
+  -d '{"content":""}'
+
+# Returns HTTP 400 — @NotBlank rejects empty content</code></pre>
+
+<h3><span class="step-num">5</span>Try the buffering demo</h3>
+<ol>
+  <li>Comment out <code>@Component</code> on <code>BasicConsumer.java</code> and restart.</li>
+  <li>Send 5 messages — they all stack up.</li>
+  <li>Check the UI: <code>phase1.basic.queue</code> shows <strong>Ready: 5</strong>.</li>
+  <li>Re-enable <code>@Component</code>, restart — consumer drains all 5 instantly.</li>
+</ol>
+
+<div class="callout"><strong>Key takeaway.</strong> Producer and consumer are decoupled in time and space — only the queue name binds them.</div>
+</div>
+
+<!-- ================== PHASE 1 — DEEP DIVE ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 1 — DEEP DIVE</span> Internal Working</h2>
+
+<p>Phase 1 is unusual in that <strong>there is no explicit exchange or binding</strong> — and that's a story worth understanding. This section unpacks every step that happens, in order.</p>
+
+<h3>1. Application startup — what gets created on the broker</h3>
+<p>When you click ▶ in IntelliJ, here is the bean-wiring sequence:</p>
+<pre><code>RabbitAutoConfiguration (Spring Boot)
+  ├── reads application.yml → spring.rabbitmq.* properties
+  ├── creates CachingConnectionFactory (host=localhost, port=5672, user=guest)
+  ├── creates RabbitAdmin              ← the "DDL bot" — declares queues/exchanges/bindings
+  └── creates default RabbitListenerContainerFactory
+
+RabbitCommonConfig (yours)
+  ├── jsonMessageConverter()  → Jackson2JsonMessageConverter
+  └── rabbitTemplate(...)     → wires the converter, sets mandatory=true
+
+Phase01Config (yours)
+  └── basicQueue() → new Queue("phase1.basic.queue", durable=true)</code></pre>
+
+<p>Then <code>RabbitAdmin</code> runs an autostart hook when the connection opens:</p>
+<pre><code>RabbitAdmin.afterPropertiesSet()
+  → connection.createChannel()
+  → AMQP frame: queue.declare(name="phase1.basic.queue", durable=true,
+                              exclusive=false, auto_delete=false)
+  → broker creates the queue (or no-ops if it already exists with the same args)</code></pre>
+
+<p>You can verify this exact moment in the broker log:</p>
+<pre><code>tail -f /opt/homebrew/var/log/rabbitmq/rabbit@localhost.log
+# Then start the app — you'll see entries about new connection and channel</code></pre>
+
+<h3>2. Why is there no exchange or binding bean?</h3>
+<p><strong>Every queue in RabbitMQ has an implicit binding to the default (nameless) exchange <code>""</code>, with the binding key equal to the queue name.</strong> This binding is created automatically by the broker — you never declare it.</p>
+<pre><code>            ┌──────────────────────────────────────┐
+            │   exchange ""  (default, built-in)   │
+            └──────────────────────────────────────┘
+                        │   binding_key = queue name (implicit)
+                        ▼
+            ┌──────────────────────────────────────┐
+            │   queue "phase1.basic.queue"         │
+            └──────────────────────────────────────┘</code></pre>
+
+<p>That is why in <code>BasicProducer</code>:</p>
+<pre><code>rabbitTemplate.convertAndSend(Phase01Config.BASIC_QUEUE, payload);
+//                            ↑
+// This is the routing key, NOT the queue name in any direct sense.
+// But because we are using the default exchange, the broker says
+// "find the queue whose name matches this routing key" → done.</code></pre>
+
+<div class="callout warn"><strong>Important nuance.</strong> The default exchange is hardcoded into RabbitMQ. You cannot bind a queue to it explicitly with a different key — the implicit binding is the only one allowed. You also cannot use the default exchange for fanout or pattern routing; it is strictly a 1-to-1 name-match shortcut. From Phase 4 onwards we declare real exchanges and explicit bindings.</div>
+
+<h3>3. Producer flow — what happens when you POST</h3>
+<pre><code>HTTP POST /api/v1/phase1/publish  {"content":"hello rabbitmq"}
+   │
+   ▼
+[Tomcat thread "nio-8080-exec-N"]
+   │
+   ▼
+DispatcherServlet → Phase01Controller.publish(@Valid PublishRequest req)
+   │
+   │── @Valid → Hibernate Validator runs @NotBlank on content
+   │           (negative path: throws MethodArgumentNotValidException → HTTP 400)
+   ▼
+BasicProducer.send("hello rabbitmq")
+   │
+   │── builds Map { messageId, content }
+   ▼
+RabbitTemplate.convertAndSend("phase1.basic.queue", payload)
+   │
+   ├── Jackson2JsonMessageConverter.toMessage(payload)
+   │      → JSON bytes: {"messageId":"...","content":"hello rabbitmq"}
+   │      → headers: content_type=application/json, content_encoding=UTF-8,
+   │                 __TypeId__=java.util.HashMap, delivery_mode=2 (PERSISTENT)
+   │
+   ├── CachingConnectionFactory.createConnection()  ← reuses existing connection
+   ├── connection.createChannel()                   ← reuses pooled channel
+   │
+   └── AMQP frame:
+       basic.publish(exchange="", routing_key="phase1.basic.queue",
+                     mandatory=true, body=&lt;json bytes&gt;)
+                           ↑
+                           default exchange — broker uses routing_key as queue name
+   │
+   ▼
+[Tomcat thread returns to controller, builds ApiResponse, returns HTTP 200]</code></pre>
+<p>The whole producer side completes in 1–2 ms. The Tomcat thread is <strong>never</strong> blocked on the consumer.</p>
+
+<h3>4. Consumer flow — what happens when a message arrives</h3>
+<pre><code>[Listener container thread "ntContainer#0-N"]
+   │
+   │  (registered at startup by RabbitListenerAnnotationBeanPostProcessor,
+   │   which scans for @RabbitListener on any @Component-annotated bean)
+   │
+   │── on app startup: connection.createChannel()
+   │                   basic.consume(queue="phase1.basic.queue", noAck=false)
+   │
+   │   broker pushes messages to this channel as they arrive
+   │
+   ▼
+AMQP basic.deliver(body=&lt;json bytes&gt;, delivery_tag=N, redelivered=false)
+   │
+   ▼
+SimpleMessageListenerContainer
+   │
+   ├── Jackson2JsonMessageConverter.fromMessage(message)
+   │      → inspects __TypeId__ + parameter type Map&lt;String,Object&gt;
+   │      → with INFERRED type precedence (default since Spring AMQP 2.2),
+   │        chooses inferred type Map → deserialises JSON to LinkedHashMap
+   │
+   ▼
+BasicConsumer.onMessage(payload)
+   │
+   │  log.info("[Phase1][Consumer] <- ...")
+   │
+   │── method returns normally (no exception)
+   ▼
+SimpleMessageListenerContainer auto-acks
+   │
+   └── AMQP frame: basic.ack(delivery_tag=N)
+   │
+   ▼
+broker removes message from queue</code></pre>
+
+<p>Two important details:</p>
+<ul>
+  <li><strong><code>acknowledge-mode: auto</code></strong> in <code>application.yml</code> means the <em>container</em> acks on successful method return. It is not "no ack" — the container still acks, just automatically based on whether the listener method threw.</li>
+  <li>The queue holds <strong>unacked</strong> messages (visible in the UI as "Unacked") until the ack arrives. If the consumer crashes mid-method, the broker redelivers the message.</li>
+</ul>
+
+<h3>5. Test A — negative request (empty content)</h3>
+<pre><code>HTTP POST .../publish  {"content":""}
+   │
+   ▼
+DispatcherServlet → Phase01Controller.publish(@Valid PublishRequest req)
+   │
+   ▼
+[Hibernate Validator]
+   │── @NotBlank fails on req.content
+   │── throws MethodArgumentNotValidException
+   │
+   ▼
+[Spring Boot's default error handler]
+   │
+   └── HTTP 400 + JSON error body
+
+   ✗ BasicProducer is NEVER called
+   ✗ RabbitTemplate is NEVER called
+   ✗ No AMQP frames sent
+   ✗ Queue is untouched</code></pre>
+<p><strong>Lesson:</strong> validation lives at the boundary (controller). Bad data is rejected before it pollutes your message system. You can verify "no AMQP traffic" in the management UI's <strong>Connections</strong> tab — the publish rate does not tick up when an invalid request fires.</p>
+
+<h3>6. Test B — <code>@Component</code> commented on <code>BasicConsumer</code></h3>
+<pre><code>@Component is the marker that says "Spring, manage this class as a bean".
+   │
+   │  Without @Component, Spring's component scan ignores BasicConsumer.
+   │
+   ▼
+RabbitListenerAnnotationBeanPostProcessor only inspects *managed beans*.
+   │
+   │  No bean → @RabbitListener is invisible → no listener container is registered.
+   │
+   ▼
+On startup, no basic.consume frame is sent for phase1.basic.queue.
+   │
+   ▼
+The queue still exists (RabbitAdmin declared it).
+   │
+   ▼
+Producer keeps publishing.
+   │
+   ▼
+Messages accumulate in the queue's "Ready" bucket (visible in the UI).</code></pre>
+
+<p><strong>The producer is completely unaware</strong> that the consumer is gone. RabbitMQ's job is to absorb the gap.</p>
+
+<p>What you see when you do this:</p>
+<ol>
+  <li>Send a few messages with curl or Postman.</li>
+  <li>UI → Queues → <code>phase1.basic.queue</code> → <strong>Ready</strong> count climbs.</li>
+  <li>Click <strong>Get messages</strong> with Ack mode = "Nack message requeue=true" → peek at the bodies sitting there.</li>
+  <li>Uncomment <code>@Component</code>, restart the app — within a second the <strong>Ready</strong> count drops to 0 because the listener consumes everything.</li>
+</ol>
+
+<div class="callout tip"><strong>This is the fundamental promise of a message broker, demonstrated in two clicks:</strong> the system absorbs the gap between an alive producer and a dead consumer.</div>
+
+<h3>7. More Phase 1 experiments worth doing</h3>
+
+<h4>(a) Inspect the actual message bytes</h4>
+<ol>
+  <li>Comment <code>@Component</code> on BasicConsumer.</li>
+  <li>Send one message: <code>curl -X POST .../phase1/publish -d '{"content":"hello"}' -H 'Content-Type: application/json'</code></li>
+  <li>UI → Queues → <code>phase1.basic.queue</code> → <strong>Get messages</strong> (count=1, Ack mode = Nack requeue=true).</li>
+  <li>Look at:
+    <ul>
+      <li><strong>Properties</strong> → <code>content_type</code>, <code>content_encoding</code>, <code>delivery_mode</code>, <code>priority</code>.</li>
+      <li><strong>Headers</strong> → <code>__TypeId__</code> (Jackson stamps this — it is how the consumer knows what to deserialize to).</li>
+      <li><strong>Payload</strong> → the actual JSON bytes.</li>
+    </ul>
+  </li>
+</ol>
+<p>This is exactly what is flying over the wire.</p>
+
+<h4>(b) Producer racing a slow consumer</h4>
+<p>Edit <code>BasicConsumer.onMessage</code>:</p>
+<pre><code>public void onMessage(Map&lt;String, Object&gt; payload) throws InterruptedException {
+    Thread.sleep(2000);  // simulate slow processing
+    log.info("[Phase1][Consumer] <- ...");
+}</code></pre>
+<p>Re-enable <code>@Component</code>, restart, send 10 messages in a tight loop:</p>
+<pre><code>for i in $(seq 1 10); do
+  curl -s -X POST http://localhost:8080/api/v1/phase1/publish \
+    -H 'Content-Type: application/json' -d "{\"content\":\"m-$i\"}" &gt; /dev/null
+done</code></pre>
+<p>In the UI you watch <strong>Ready</strong> climb to ~10, <strong>Unacked</strong> stay at 1 (or up to your <code>prefetch=10</code> from yaml), and slowly drain at one message every 2 seconds. The producer never blocks.</p>
+
+<h4>(c) Kill the broker mid-flight</h4>
+<p>While messages are queued (consumer commented or sleeping):</p>
+<pre><code>brew services restart rabbitmq</code></pre>
+<p>Watch the IntelliJ console — Spring AMQP's <code>CachingConnectionFactory</code> logs reconnection attempts. When the broker comes back, the consumer resumes draining. Because the queue is <code>durable=true</code> and messages are <code>delivery_mode=2</code> (Jackson default), nothing is lost. This is a sneak preview of Phase 9.</p>
+
+<h4>(d) Publish from the broker UI (no Java)</h4>
+<p>Exchanges → <code>(AMQP default)</code> → <strong>Publish message</strong> form:</p>
+<ul>
+  <li>Routing key: <code>phase1.basic.queue</code></li>
+  <li>Payload: <code>{"content":"sent from UI"}</code></li>
+  <li>Properties → headers → add <code>content_type = application/json</code></li>
+</ul>
+<p>Click <strong>Publish message</strong>. With <code>@Component</code> back on, your consumer logs the message. You just bypassed Java entirely and proved the queue is just a queue.</p>
+
+<h4>(e) Send to a queue that doesn't exist</h4>
+<p>Same UI form, but routing key <code>does.not.exist</code>. Click Publish.</p>
+<ul>
+  <li>"Mandatory: No" → message silently dropped.</li>
+  <li>"Mandatory: Yes" → broker returns it. With <code>publisher-returns: true</code> in <code>application.yml</code>, your app can hook a <code>ReturnsCallback</code> and log the return — useful for catching routing-key typos in real systems.</li>
+</ul>
+
+<h3>8. Quick mental model recap</h3>
+<table>
+  <tr><th>Component</th><th>What it really is</th><th>Where it lives</th></tr>
+  <tr><td><strong>Queue</strong></td><td>A FIFO buffer with a name</td><td>Declared in <code>Phase01Config.basicQueue()</code>, materialised on broker by <code>RabbitAdmin</code> at startup</td></tr>
+  <tr><td><strong>Default exchange</strong></td><td>Built-in nameless exchange that routes by queue-name match</td><td>Always exists on every RabbitMQ broker; never declared in code</td></tr>
+  <tr><td><strong>Implicit binding</strong></td><td>Auto-created <code>(queue.name → default exchange, key=queue.name)</code></td><td>Created by broker the moment the queue exists</td></tr>
+  <tr><td><strong>Producer</strong></td><td><code>RabbitTemplate.convertAndSend(routingKey, payload)</code></td><td><code>BasicProducer</code></td></tr>
+  <tr><td><strong>Consumer</strong></td><td><code>@RabbitListener</code>-annotated method on a Spring bean — registered by Spring AMQP's listener container</td><td><code>BasicConsumer</code> (only when <code>@Component</code> is on)</td></tr>
+  <tr><td><strong>Validation</strong></td><td><code>@Valid</code> + <code>@NotBlank</code> on the request DTO</td><td><code>Phase01Controller.PublishRequest</code></td></tr>
+  <tr><td><strong>Ack mode</strong></td><td><code>auto</code> — container acks on successful method return</td><td><code>application.yml</code> → <code>spring.rabbitmq.listener.simple.acknowledge-mode</code></td></tr>
+</table>
+
+<p>When you uncomment <code>@Component</code> again and restart, <em>everything reverses</em>: the listener registers, the broker pushes the queued messages, your console fills up with <code>[Phase1][Consumer] &lt;-</code> lines, and the queue depth in the UI snaps to zero.</p>
+
+</div>
+
+<!-- ================== PHASE 2 ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 2</span> Multiple Consumers (round-robin)</h2>
+
+<h3>What it teaches</h3>
+<p>Add more consumers → throughput scales. RabbitMQ uses round-robin: message 1 to A, message 2 to B, message 3 to A, …</p>
+
+<div class="meta-grid">
+  <div>Queue declared</div><div><code>phase2.shared.queue</code></div>
+  <div>Consumers</div><div><code>WorkerA</code> + <code>WorkerB</code> (each is a separate <code>@RabbitListener</code>)</div>
+  <div>Code locations</div><div><code>phase02/consumer/WorkerA.java</code>, <code>WorkerB.java</code></div>
+</div>
+
+<h3><span class="step-num">1</span>Send a batch of 6</h3>
+<pre><code>curl -X POST 'http://localhost:8080/api/v1/phase2/publish?count=6'</code></pre>
+
+<h4>Expected response</h4>
+<pre><code>{ "status":"OK", "message":"Published batch", "payload":{"count":6}, "timestamp":"..." }</code></pre>
+
+<h3><span class="step-num">2</span>Watch the log — confirm round-robin</h3>
+<pre><code>[Phase2][WorkerA] <- seq=1
+[Phase2][WorkerB] <- seq=2
+[Phase2][WorkerA] <- seq=3
+[Phase2][WorkerB] <- seq=4
+[Phase2][WorkerA] <- seq=5
+[Phase2][WorkerB] <- seq=6</code></pre>
+
+<h3><span class="step-num">3</span>Inspect in the management UI</h3>
+<ul>
+  <li><strong>Queues</strong> → <code>phase2.shared.queue</code> → <strong>Consumers</strong> section shows <strong>2</strong> active consumers</li>
+  <li>Each consumer is a separate AMQP channel</li>
+</ul>
+
+<h3><span class="step-num">4</span>Scale test</h3>
+<pre><code>curl -X POST 'http://localhost:8080/api/v1/phase2/publish?count=100'
+
+# Then count distribution
+grep -c WorkerA /tmp/rabbitmq-mastery.log
+grep -c WorkerB /tmp/rabbitmq-mastery.log
+# Should be ~50 each</code></pre>
+
+<div class="callout"><strong>Key takeaway.</strong> Each <code>@RabbitListener</code> creates one consumer. More listeners = horizontal scale.</div>
+</div>
+
+<!-- ================== PHASE 2 — DEEP DIVE ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 2 — DEEP DIVE</span> Internal Working</h2>
+
+<h3>1. What the broker sees at startup</h3>
+<pre><code>RabbitAdmin.afterPropertiesSet()
+  → queue.declare(name="phase2.shared.queue", durable=true)
+
+For each @RabbitListener:
+  WorkerA → connection.createChannel() → basic.consume(queue="phase2.shared.queue",
+                                                        consumer_tag="amq.ctag-A...",
+                                                        noAck=false)
+  WorkerB → connection.createChannel() → basic.consume(queue="phase2.shared.queue",
+                                                        consumer_tag="amq.ctag-B...",
+                                                        noAck=false)</code></pre>
+<p>Two <strong>separate channels</strong>, two <strong>separate consumer tags</strong>, against one queue. The broker now has a list <code>[A, B]</code> of consumers for that queue.</p>
+
+<h3>2. How round-robin actually happens</h3>
+<pre><code>Queue: [m1, m2, m3, m4, m5, m6]   consumers: [A (idx=0), B (idx=1)]
+
+dispatch m1 → consumer at idx=0 (A) → idx becomes 1
+dispatch m2 → consumer at idx=1 (B) → idx becomes 0
+dispatch m3 → consumer at idx=0 (A) → ...
+...</code></pre>
+<p>The broker maintains a <strong>per-queue round-robin index</strong>. It walks the consumer list and dispatches one message at a time. <strong>It does not look at how busy each consumer is.</strong> If consumer A is slow, A still receives every other message — they just stack up in A's <code>prefetch</code> buffer (Phase 3 fixes this fairness issue with <code>prefetch=1</code>).</p>
+
+<h3>3. Producer flow (no surprises here)</h3>
+<pre><code>POST /api/v1/phase2/publish?count=6
+   ▼
+Phase02Controller.publishBatch(count=6)
+   ▼
+SharedQueueProducer.sendBatch(6)
+   │
+   └── for i in 1..6:
+       rabbitTemplate.convertAndSend("phase2.shared.queue", { seq: i, content: "task-i" })
+       → 6 separate AMQP basic.publish frames, all in <2 ms</code></pre>
+
+<h3>4. Negative tests / edge cases</h3>
+<table>
+  <tr><th>Request</th><th>What happens</th><th>Why</th></tr>
+  <tr><td><code>?count=0</code></td><td>HTTP 200, zero messages published</td><td>The for-loop body never runs. Postman 2.2.</td></tr>
+  <tr><td><code>?count=-5</code></td><td>HTTP 200, zero messages published</td><td>Java <code>for(int i=1; i&lt;=-5; i++)</code> never executes. No validation today, but a real system would <code>@Min(1)</code>. Postman 2.3.</td></tr>
+  <tr><td><code>?count=10000</code></td><td>HTTP 200 in &lt;1 s, but log lines stream for ~5–10 s</td><td>10 000 publishes are batched on the same channel. Watch the broker's "Publish rate" graph spike. Postman 2.4.</td></tr>
+  <tr><td><code>(omit count)</code></td><td>HTTP 200, 6 messages</td><td><code>@RequestParam(defaultValue="6")</code> kicks in.</td></tr>
+</table>
+
+<h3>5. Scenario — what if WorkerA is removed?</h3>
+<p>Comment <code>@Component</code> on <code>WorkerA</code> and restart. Now only WorkerB consumes. Send a batch of 6:</p>
+<pre><code>broker dispatches m1..m6 → all to consumer B (only one in the list)
+log: [Phase2][WorkerB] <- seq=1
+     [Phase2][WorkerB] <- seq=2
+     ...
+     [Phase2][WorkerB] <- seq=6</code></pre>
+<p>This proves round-robin is just "rotate over the consumer list" — with one consumer, the rotation is trivial.</p>
+
+<h3>6. Scenario — what if WorkerA throws on every message?</h3>
+<p>Add <code>throw new RuntimeException("boom");</code> at the top of <code>WorkerA.onMessage</code>. Restart. Send a batch of 6.</p>
+<pre><code>m1 → A → throws → broker requeues (default behaviour)
+       requeued message goes back to head of queue → next dispatch → A again? B?
+
+actually: with default requeue=true, A keeps refusing,
+          and the broker keeps re-pushing to whoever is "next".
+
+          Result: m1 may bounce between A (always fails) and B (succeeds)
+          OR loop forever if B is also gone.</code></pre>
+<p>This is exactly the "poison message" problem Phase 7 fixes with <code>AmqpRejectAndDontRequeueException</code> + DLQ.</p>
+
+<h3>7. Inspect via the management API</h3>
+<pre><code>GET http://localhost:15672/api/queues/%2F/phase2.shared.queue   (Basic Auth: guest/guest)
+
+Look for:
+  "consumers": 2,                  ← WorkerA + WorkerB
+  "consumer_capacity": 1.0,        ← all consumers have capacity (channels are healthy)
+  "messages": 0,
+  "messages_ready": 0,
+  "messages_unacknowledged": 0</code></pre>
+
+<h3>8. Mental model recap</h3>
+<table>
+  <tr><th>Concept</th><th>Reality</th></tr>
+  <tr><td>"Round-robin"</td><td>Broker walks a per-queue list of consumers. Pure rotation, no load awareness.</td></tr>
+  <tr><td>One queue, N consumers</td><td>Each <code>@RabbitListener</code> bean = one AMQP <code>basic.consume</code> on its own channel.</td></tr>
+  <tr><td>Adding a consumer</td><td>Append it to the list. Broker starts including it in rotation immediately.</td></tr>
+  <tr><td>Removing a consumer</td><td>Channel close → broker drops it from the list. Pending messages stay on the queue and go to others.</td></tr>
+  <tr><td>Slow consumer with default prefetch</td><td>Hogs ~10 messages (default prefetch from yaml). Visible as "Unacked: 10" against that channel.</td></tr>
+</table>
+</div>
+
+<!-- ================== PHASE 3 ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 3</span> Work Queue + Manual Ack</h2>
+
+<h3>What it teaches</h3>
+<p>Long-running work needs <strong>manual ack</strong> so unfinished work isn't lost on crash. <code>prefetch=1</code> ensures fairness. On failure: nack with <code>requeue=true</code> once, then drop on the redelivery (we'll route drops to a DLQ in Phase 7).</p>
+
+<div class="meta-grid">
+  <div>Queue declared</div><div><code>phase3.work.queue</code></div>
+  <div>Container factory</div><div><code>manualAckListenerContainerFactory</code> (manual ack, prefetch=1)</div>
+  <div>Code locations</div><div><code>phase03/config/Phase03Config.java</code>, <code>consumer/WorkConsumer.java</code></div>
+</div>
+
+<h3><span class="step-num">1</span>Send a successful task</h3>
+<pre><code>curl -X POST http://localhost:8080/api/v1/phase3/submit \
+  -H 'Content-Type: application/json' \
+  -d '{"task":"send-email","costMillis":1500,"shouldFail":false}'</code></pre>
+<p>HTTP returns in milliseconds; the work itself takes 1.5 seconds in the consumer thread.</p>
+
+<h4>Expected log</h4>
+<pre><code>[Phase3][Producer] -> task='send-email' costMillis=1500 shouldFail=false
+[Phase3][Worker] processing task='send-email' redelivered=false
+[Phase3][Worker] DONE task='send-email'   ← 1.5s later</code></pre>
+
+<h3><span class="step-num">2</span>Send a failing task — see retry-once</h3>
+<pre><code>curl -X POST http://localhost:8080/api/v1/phase3/submit \
+  -H 'Content-Type: application/json' \
+  -d '{"task":"flaky-job","costMillis":300,"shouldFail":true}'</code></pre>
+
+<h4>Expected log (the killer demo — read carefully)</h4>
+<pre><code>[Phase3][Worker] processing task='flaky-job' redelivered=false
+[Phase3][Worker] FAILED task='flaky-job' requeue=true   ← 1st failure, broker re-queues
+[Phase3][Worker] processing task='flaky-job' redelivered=true   ← redelivery
+[Phase3][Worker] FAILED task='flaky-job' requeue=false  ← 2nd failure, drop</code></pre>
+
+<h3><span class="step-num">3</span>Inspect in the management UI</h3>
+<ul>
+  <li>Queue <code>phase3.work.queue</code> shows <strong>Prefetch: 1</strong></li>
+  <li>While a long task is running: <strong>Unacked: 1</strong>, others waiting in <strong>Ready</strong></li>
+</ul>
+
+<h3><span class="step-num">4</span>Burst test (see prefetch fairness)</h3>
+<pre><code>for i in 1 2 3 4 5; do
+  curl -s -X POST http://localhost:8080/api/v1/phase3/submit \
+    -H 'Content-Type: application/json' \
+    -d "{\"task\":\"job-$i\",\"costMillis\":3000,\"shouldFail\":false}"
+done</code></pre>
+<p>Watch the UI — only 1 message is "Unacked" at a time, while 4 sit in "Ready". With prefetch=1, the slow worker doesn't hog the queue.</p>
+
+<h3><span class="step-num">5</span>Crash recovery demo</h3>
+<ol>
+  <li>Send a long task (<code>costMillis=10000</code>).</li>
+  <li>Within 10 seconds, kill the app (<code>Ctrl-C</code>).</li>
+  <li>Restart the app — the unfinished message is still on the queue and gets reprocessed.</li>
+</ol>
+
+<div class="callout warn"><strong>Watch out.</strong> Auto-ack = at-most-once (lose on crash). Manual-ack = at-least-once (may duplicate). Pick based on which one is cheaper to recover from.</div>
+</div>
+
+<!-- ================== PHASE 3 — DEEP DIVE ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 3 — DEEP DIVE</span> Internal Working</h2>
+
+<h3>1. Why we need a separate listener container factory</h3>
+<p>The default factory wired by Spring Boot from <code>application.yml</code> uses <code>acknowledge-mode: auto</code>. Phase 3 wants <code>MANUAL</code>. If we change the global setting, every other phase's consumer also flips — that's why <code>Phase03Config</code> declares its own:</p>
+<pre><code>@Bean
+public SimpleRabbitListenerContainerFactory manualAckListenerContainerFactory(
+        ConnectionFactory connectionFactory,
+        MessageConverter messageConverter) {
+    SimpleRabbitListenerContainerFactory factory = new SimpleRabbitListenerContainerFactory();
+    factory.setConnectionFactory(connectionFactory);
+    factory.setMessageConverter(messageConverter);
+    factory.setAcknowledgeMode(AcknowledgeMode.MANUAL);   ← key line
+    factory.setPrefetchCount(1);                          ← key line
+    return factory;
+}</code></pre>
+<p>The consumer opts in by name:</p>
+<pre><code>@RabbitListener(
+    queues = Phase03Config.WORK_QUEUE,
+    containerFactory = "manualAckListenerContainerFactory"
+)</code></pre>
+
+<h3>2. AMQP frames in detail</h3>
+<pre><code>At startup:
+  basic.qos(prefetch_count=1)         ← per-channel buffer size
+  basic.consume(queue="phase3.work.queue", noAck=false)
+
+On each delivery:
+  basic.deliver(delivery_tag=N, redelivered=false, body=...)
+  → listener method runs
+  → on success:  basic.ack(delivery_tag=N, multiple=false)
+  → on nack:     basic.nack(delivery_tag=N, multiple=false, requeue=true|false)
+
+The delivery_tag is a per-channel monotonic id assigned by the broker.
+You MUST use the same channel that delivered the message to ack it —
+which is why we inject Channel as a method parameter.</code></pre>
+
+<h3>3. Why <code>prefetch=1</code> matters (visualised)</h3>
+<pre><code>Without prefetch (or default 250 in raw AMQP / 10 in our yaml):
+  queue: [m1, m2, m3, m4, m5, m6, m7, m8, m9, m10]
+  broker pushes ALL of them to the worker's prefetch buffer immediately:
+  worker memory: [m1..m10]   ← 10 messages "Unacked"
+  worker processes m1, then m2, ... very slowly.
+  If a second worker comes online → broker has nothing left to give it.
+
+With prefetch=1:
+  queue: [m1, m2, ..., m10]
+  worker memory: [m1]   ← 1 message "Unacked"
+  worker finishes m1 → acks → broker dispatches m2.
+  If a second worker comes online → broker can hand it m2 immediately.
+  → fairness restored.</code></pre>
+
+<h3>4. Failure path — the 4 log lines explained</h3>
+<pre><code>[Phase3][Worker] processing task='flaky-job' redelivered=false
+   ↑ broker delivered for the first time
+
+[Phase3][Worker] FAILED requeue=true
+   ↑ catch(Exception) executed:
+     boolean requeue = !Boolean.TRUE.equals(redelivered);   // first try → true
+     channel.basicNack(deliveryTag, false, true);
+   ↑ broker puts the message back at the head of the queue
+
+[Phase3][Worker] processing task='flaky-job' redelivered=true
+   ↑ broker re-delivered. The 'redelivered' header tells you so.
+
+[Phase3][Worker] FAILED requeue=false
+   ↑ same catch block, but now redelivered==true → requeue=false
+     channel.basicNack(deliveryTag, false, false);
+   ↑ broker drops the message (in Phase 7 it would go to a DLQ instead)</code></pre>
+
+<h3>5. Negative tests / edge cases</h3>
+<table>
+  <tr><th>Request</th><th>Expected outcome</th></tr>
+  <tr><td><code>{"task":"","costMillis":1000,"shouldFail":false}</code></td><td>HTTP 400 — <code>@NotBlank</code> rejects empty task. No AMQP traffic.</td></tr>
+  <tr><td><code>{"task":"x","costMillis":-500,"shouldFail":false}</code></td><td>HTTP 200, but consumer's <code>Thread.sleep(-500)</code> throws <code>IllegalArgumentException</code> → caught as generic exception → nacked + requeued once → drop.</td></tr>
+  <tr><td><code>{"task":"big","costMillis":30000,"shouldFail":false}</code></td><td>HTTP returns instantly. Worker holds the message in "Unacked" for 30 s. Other submissions queue behind it (because prefetch=1).</td></tr>
+  <tr><td>Submit during a 30 s task, then kill the app</td><td>Restart — broker still has the unacked message; it gets redelivered (with <code>redelivered=true</code>).</td></tr>
+</table>
+
+<h3>6. Inspect via management API</h3>
+<pre><code>GET http://localhost:15672/api/queues/%2F/phase3.work.queue
+{
+  "consumers": 1,
+  "consumer_capacity": 1.0,
+  "messages_ready": 4,           ← waiting for the slow worker
+  "messages_unacknowledged": 1,  ← currently being processed
+  "consumer_details": [{
+    "channel_details": { "prefetch_count": 1, ... },
+    ...
+  }]
+}</code></pre>
+
+<h3>7. Mental model recap</h3>
+<table>
+  <tr><th>Concept</th><th>Reality</th></tr>
+  <tr><td>auto-ack</td><td>Container acks once your method returns normally. Crash mid-method = message lost.</td></tr>
+  <tr><td>manual-ack</td><td>You ack via <code>Channel.basicAck</code>. Crash before ack = message stays unacked → redelivered when channel closes.</td></tr>
+  <tr><td><code>delivery_tag</code></td><td>Monotonic per-channel id. Use only on the channel that delivered the message.</td></tr>
+  <tr><td><code>redelivered</code> header</td><td>Set to <code>true</code> by the broker when it has tried to deliver this message before. Use it to detect retry loops.</td></tr>
+  <tr><td>prefetch=1</td><td>The standard fairness setting for slow / heavy work queues.</td></tr>
+</table>
+</div>
+
+<!-- ================== PHASE 4 ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 4</span> Fanout Exchange (Pub/Sub)</h2>
+
+<h3>What it teaches</h3>
+<p>A fanout exchange copies every message to every bound queue. Routing key is ignored. Use case: notification fan-out (one event → email + SMS + push).</p>
+
+<div class="meta-grid">
+  <div>Exchange</div><div><code>notifications.fanout</code> (fanout, durable)</div>
+  <div>Queues</div><div><code>phase4.email.queue</code>, <code>phase4.sms.queue</code>, <code>phase4.push.queue</code></div>
+  <div>Code locations</div><div><code>phase04/config/Phase04Config.java</code>, <code>consumer/NotificationConsumers.java</code></div>
+</div>
+
+<h3><span class="step-num">1</span>Send a notification</h3>
+<pre><code>curl -X POST http://localhost:8080/api/v1/phase4/notify \
+  -H 'Content-Type: application/json' \
+  -d '{"userId":"u-42","message":"Order shipped"}'</code></pre>
+
+<h4>Expected log — all three channels fire</h4>
+<pre><code>[Phase4][Producer] -> fanout userId=u-42 message='Order shipped'
+[Phase4][EMAIL] sending email to userId=u-42 body='Order shipped'
+[Phase4][SMS]   sending sms   to userId=u-42 body='Order shipped'
+[Phase4][PUSH]  sending push  to userId=u-42 body='Order shipped'</code></pre>
+
+<h3><span class="step-num">2</span>Inspect in the management UI</h3>
+<ul>
+  <li><strong>Exchanges</strong> → <code>notifications.fanout</code> → <strong>Bindings</strong> shows 3 queues</li>
+  <li>All three queues show <strong>Total = +1</strong> after each request</li>
+</ul>
+
+<h3><span class="step-num">3</span>Add a fourth subscriber without changing the producer</h3>
+<ol>
+  <li>In <code>Phase04Config.java</code> add a <code>slackQueue()</code> bean and a <code>slackBinding</code> to the same exchange.</li>
+  <li>Add a <code>onSlack</code> consumer.</li>
+  <li>Restart — Slack now receives every notification, producer code untouched.</li>
+</ol>
+
+<div class="callout"><strong>Key takeaway.</strong> New subscribers = new bindings. Producer never changes. This is the killer feature of fan-out.</div>
+</div>
+
+<!-- ================== PHASE 4 — DEEP DIVE ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 4 — DEEP DIVE</span> Internal Working</h2>
+
+<h3>1. What gets created at startup</h3>
+<pre><code>RabbitAdmin walks Phase04Config and emits these AMQP frames:
+
+exchange.declare(name="notifications.fanout", type="fanout", durable=true,
+                 auto_delete=false, internal=false)
+
+queue.declare(name="phase4.email.queue", durable=true)
+queue.declare(name="phase4.sms.queue",   durable=true)
+queue.declare(name="phase4.push.queue",  durable=true)
+
+queue.bind(queue="phase4.email.queue", exchange="notifications.fanout",
+           routing_key="")
+queue.bind(queue="phase4.sms.queue",   exchange="notifications.fanout",
+           routing_key="")
+queue.bind(queue="phase4.push.queue",  exchange="notifications.fanout",
+           routing_key="")
+
+For each @RabbitListener in NotificationConsumers:
+basic.consume(queue="phase4.email.queue", noAck=false)   ← own channel
+basic.consume(queue="phase4.sms.queue",   noAck=false)   ← own channel
+basic.consume(queue="phase4.push.queue",  noAck=false)   ← own channel</code></pre>
+
+<h3>2. The fanout routing rule</h3>
+<pre><code>basic.publish(exchange="notifications.fanout", routing_key="", body=...)
+                                                ↑
+                                                ignored
+
+Broker logic:
+  if exchange.type == "fanout":
+      for each binding (queue, key) of this exchange:
+          deliver_copy_to(queue)        ← key is irrelevant
+
+Result: 1 publish → N deliveries (one per bound queue).
+Each queue gets its OWN copy of the message, with its OWN delivery_tag,
+and its OWN consumer that acks independently.</code></pre>
+
+<h3>3. Producer flow</h3>
+<pre><code>POST /api/v1/phase4/notify  {"userId":"u-42","message":"Order shipped"}
+   ▼
+NotificationProducer.publish("u-42","Order shipped")
+   ▼
+rabbitTemplate.convertAndSend("notifications.fanout", "", payload)
+                              ↑                       ↑
+                              exchange                routing_key (ignored by fanout)
+   ▼
+1 AMQP basic.publish frame → broker fans out to 3 queues
+   ▼
+3 independent listener container threads each receive their own copy:
+   ntContainer#4-N → email queue → onEmail()
+   ntContainer#5-N → sms queue   → onSms()
+   ntContainer#6-N → push queue  → onPush()</code></pre>
+
+<h3>4. Negative tests / edge cases</h3>
+<table>
+  <tr><th>Request</th><th>Outcome</th><th>Why</th></tr>
+  <tr><td><code>{"userId":"","message":"x"}</code></td><td>HTTP 400</td><td><code>@NotBlank</code> on userId</td></tr>
+  <tr><td><code>{"userId":"u","message":""}</code></td><td>HTTP 400</td><td><code>@NotBlank</code> on message</td></tr>
+  <tr><td>Pass a routing key (e.g. via mgmt UI publish form to <code>notifications.fanout</code> with key <code>email</code>)</td><td>All 3 queues still receive it</td><td>Fanout ignores keys. Proves the routing key is irrelevant.</td></tr>
+  <tr><td>Stop one consumer (comment <code>onPush</code>'s <code>@RabbitListener</code>)</td><td>Email + SMS still fire on every notify, push queue accumulates messages</td><td>Each queue is independent; one slow/dead consumer never blocks the others.</td></tr>
+  <tr><td>Add a 4th queue + binding without changing producer</td><td>The new queue starts receiving copies on the next publish</td><td>This is the killer feature: producer is decoupled from consumer count.</td></tr>
+</table>
+
+<h3>5. Scenario — proving "independent queues"</h3>
+<ol>
+  <li>Add <code>Thread.sleep(5000)</code> to <code>onSms</code> only.</li>
+  <li>Send 5 notifications quickly.</li>
+  <li>UI → Queues:
+    <ul>
+      <li><code>phase4.email.queue</code>: Ready=0, all drained instantly.</li>
+      <li><code>phase4.push.queue</code>: Ready=0, all drained instantly.</li>
+      <li><code>phase4.sms.queue</code>: Ready=4, Unacked=1 (one being processed).</li>
+    </ul>
+  </li>
+</ol>
+<p>This is the proof that <strong>each consumer holds its own backlog</strong>. Slow SMS doesn't punish email or push.</p>
+
+<h3>6. Inspect via management API</h3>
+<pre><code>GET /api/exchanges/%2F/notifications.fanout/bindings/source
+[
+  { "destination": "phase4.email.queue", "destination_type": "queue", "routing_key": "" },
+  { "destination": "phase4.sms.queue",   "destination_type": "queue", "routing_key": "" },
+  { "destination": "phase4.push.queue",  "destination_type": "queue", "routing_key": "" }
+]</code></pre>
+
+<h3>7. Mental model recap</h3>
+<table>
+  <tr><th>Concept</th><th>Reality</th></tr>
+  <tr><td>Fanout</td><td>"Copy to every bound queue, ignore routing key."</td></tr>
+  <tr><td>One publish → N deliveries</td><td>Broker duplicates the message body once per binding. RAM/disk cost scales linearly with subscriber count.</td></tr>
+  <tr><td>Queue isolation</td><td>Each queue has its own backlog, consumers, prefetch. No cross-talk.</td></tr>
+  <tr><td>When to use</td><td>Pure broadcast: notifications, cache invalidation, audit logging.</td></tr>
+  <tr><td>When NOT to use</td><td>If consumers want to <em>filter</em> events. Use topic exchange instead (Phase 6).</td></tr>
+</table>
+</div>
+
+<!-- ================== PHASE 5 ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 5</span> Direct Exchange (exact routing key)</h2>
+
+<h3>What it teaches</h3>
+<p>Producer specifies a routing key; the exchange delivers only to queues bound with that exact key. Classic use: log levels.</p>
+
+<div class="meta-grid">
+  <div>Exchange</div><div><code>logs.direct</code> (direct, durable)</div>
+  <div>Queues / keys</div><div><code>phase5.info.queue</code> ↔ <code>info</code>, <code>phase5.warn.queue</code> ↔ <code>warning</code>, <code>phase5.error.queue</code> ↔ <code>error</code></div>
+  <div>Code locations</div><div><code>phase05/config/Phase05Config.java</code>, <code>consumer/LogConsumers.java</code></div>
+</div>
+
+<h3><span class="step-num">1</span>Publish each level</h3>
+<pre><code>curl -X POST http://localhost:8080/api/v1/phase5/log \
+  -H 'Content-Type: application/json' \
+  -d '{"level":"info","message":"Service started"}'
+
+curl -X POST http://localhost:8080/api/v1/phase5/log \
+  -H 'Content-Type: application/json' \
+  -d '{"level":"warning","message":"High latency"}'
+
+curl -X POST http://localhost:8080/api/v1/phase5/log \
+  -H 'Content-Type: application/json' \
+  -d '{"level":"error","message":"Order #42 failed"}'</code></pre>
+
+<h4>Expected log — only the matching consumer fires</h4>
+<pre><code>[Phase5][INFO]   Service started
+[Phase5][WARN]   High latency
+[Phase5][ERROR]  Order #42 failed</code></pre>
+
+<h3><span class="step-num">2</span>Inspect in the management UI</h3>
+<ul>
+  <li><strong>Exchanges</strong> → <code>logs.direct</code> → <strong>Bindings</strong> table shows the three keys</li>
+</ul>
+
+<h3><span class="step-num">3</span>Try the validation</h3>
+<pre><code>curl -X POST http://localhost:8080/api/v1/phase5/log \
+  -H 'Content-Type: application/json' \
+  -d '{"level":"err","message":"oops"}'
+
+# HTTP 400 — pattern regex rejects unknown levels at the controller</code></pre>
+
+<div class="callout"><strong>Key takeaway.</strong> Direct = labeled mailboxes — exact match. Multiple queues can bind with the same key (1-to-many).</div>
+</div>
+
+<!-- ================== PHASE 5 — DEEP DIVE ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 5 — DEEP DIVE</span> Internal Working</h2>
+
+<h3>1. What gets created at startup</h3>
+<pre><code>exchange.declare(name="logs.direct", type="direct", durable=true)
+
+queue.declare(name="phase5.info.queue",  durable=true)
+queue.declare(name="phase5.warn.queue",  durable=true)
+queue.declare(name="phase5.error.queue", durable=true)
+
+queue.bind(queue="phase5.info.queue",  exchange="logs.direct", routing_key="info")
+queue.bind(queue="phase5.warn.queue",  exchange="logs.direct", routing_key="warning")
+queue.bind(queue="phase5.error.queue", exchange="logs.direct", routing_key="error")</code></pre>
+
+<h3>2. The direct routing rule</h3>
+<pre><code>basic.publish(exchange="logs.direct", routing_key="error", body=...)
+
+Broker logic:
+  if exchange.type == "direct":
+      for each binding (queue, key) of this exchange:
+          if binding.key == routing_key:
+              deliver_copy_to(queue)
+
+Note: it's "all queues whose binding key matches", not "the first one".
+If two queues bind with key "error", BOTH receive a copy.</code></pre>
+
+<h3>3. Producer flow</h3>
+<pre><code>POST /api/v1/phase5/log  {"level":"error","message":"Order #42 failed"}
+   ▼
+@Pattern(regexp="info|warning|error")  ← validates level at the controller
+   ▼
+LogProducer.publish("error", "Order #42 failed")
+   ▼
+rabbitTemplate.convertAndSend("logs.direct", "error", payload)
+                              ↑              ↑
+                              exchange       routing_key
+   ▼
+basic.publish — broker matches binding key "error" → only error queue gets it</code></pre>
+
+<h3>4. Negative tests / edge cases</h3>
+<table>
+  <tr><th>Request</th><th>Outcome</th><th>Why</th></tr>
+  <tr><td><code>{"level":"err","message":"x"}</code></td><td>HTTP 400</td><td><code>@Pattern</code> validation fails. NO AMQP traffic.</td></tr>
+  <tr><td><code>{"level":"INFO","message":"x"}</code></td><td>HTTP 400</td><td>Pattern is case-sensitive — only lowercase allowed.</td></tr>
+  <tr><td><code>{"level":"info","message":""}</code></td><td>HTTP 400</td><td><code>@NotBlank</code> on message.</td></tr>
+  <tr><td>Publish via mgmt UI to <code>logs.direct</code> with key <code>"debug"</code></td><td>Message goes nowhere (no binding matches). With <code>mandatory=true</code> it would be returned to publisher.</td><td>Direct exchange drops unrouted messages by default.</td></tr>
+  <tr><td>Add a 2nd queue bound with key <code>error</code></td><td>Errors land in BOTH queues. Useful for "primary + audit" setups.</td><td>Direct supports many-to-one bindings on the same key.</td></tr>
+</table>
+
+<h3>5. Scenario — unrouted message + publisher-returns</h3>
+<p>Your <code>application.yml</code> has <code>publisher-returns: true</code> and <code>RabbitTemplate</code> is set to <code>mandatory=true</code> in <code>RabbitCommonConfig</code>. To see returned messages in code, hook a <code>ReturnsCallback</code> on the template:</p>
+<pre><code>@PostConstruct
+void wireReturns() {
+    rabbitTemplate.setReturnsCallback(returned -> {
+        log.error("RETURNED: exchange={} key={} replyText={}",
+            returned.getExchange(), returned.getRoutingKey(), returned.getReplyText());
+    });
+}</code></pre>
+<p>Publish to <code>logs.direct</code> with key <code>"debug"</code> via the mgmt UI — your Spring app will log the returned message body. This is how you catch routing-key typos in production.</p>
+
+<h3>6. Inspect via management API</h3>
+<pre><code>GET /api/exchanges/%2F/logs.direct/bindings/source
+[
+  { "routing_key": "info",    "destination": "phase5.info.queue",  "destination_type": "queue" },
+  { "routing_key": "warning", "destination": "phase5.warn.queue",  "destination_type": "queue" },
+  { "routing_key": "error",   "destination": "phase5.error.queue", "destination_type": "queue" }
+]</code></pre>
+
+<h3>7. Mental model recap</h3>
+<table>
+  <tr><th>Concept</th><th>Reality</th></tr>
+  <tr><td>Direct exchange</td><td>"Copy to queues whose binding key equals the routing key, exactly."</td></tr>
+  <tr><td>Many-to-one binding</td><td>Multiple queues with the same key all receive copies.</td></tr>
+  <tr><td>Unrouted message</td><td>Silently dropped unless <code>mandatory=true</code> + <code>ReturnsCallback</code>.</td></tr>
+  <tr><td>Validation</td><td>Use bean validation (<code>@Pattern</code>) at the controller to keep bad keys out of AMQP.</td></tr>
+</table>
+</div>
+
+<!-- ================== PHASE 6 ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 6</span> Topic Exchange (pattern routing)</h2>
+
+<h3>What it teaches</h3>
+<p>Routing keys are dotted strings. Bindings can use wildcards: <code>*</code> = exactly one segment, <code>#</code> = zero or more segments.</p>
+
+<div class="meta-grid">
+  <div>Exchange</div><div><code>ecommerce.topic</code> (topic, durable)</div>
+  <div>Bindings</div><div><code>order.#</code> → order queue, <code>*.payment.*</code> → payment queue, <code>#</code> → audit queue</div>
+  <div>Code locations</div><div><code>phase06/config/Phase06Config.java</code>, <code>consumer/EventConsumers.java</code></div>
+</div>
+
+<h3><span class="step-num">1</span>Publish four different topics</h3>
+<pre><code>for topic in order.created order.payment.success user.payment.failed inventory.low; do
+  curl -X POST http://localhost:8080/api/v1/phase6/publish \
+    -H 'Content-Type: application/json' \
+    -d "{\"topic\":\"$topic\",\"event\":\"$topic-event\"}"
+done</code></pre>
+
+<h4>Expected routing matrix</h4>
+<table>
+  <tr><th>Topic</th><th>order.# (order queue)</th><th>*.payment.* (payment queue)</th><th># (audit queue)</th></tr>
+  <tr><td><code>order.created</code></td><td class="ok">✓</td><td class="no">✗</td><td class="ok">✓</td></tr>
+  <tr><td><code>order.payment.success</code></td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td></tr>
+  <tr><td><code>user.payment.failed</code></td><td class="no">✗</td><td class="ok">✓</td><td class="ok">✓</td></tr>
+  <tr><td><code>inventory.low</code></td><td class="no">✗</td><td class="no">✗</td><td class="ok">✓</td></tr>
+</table>
+
+<h3><span class="step-num">2</span>Common gotcha to internalize</h3>
+<p><code>*.payment.*</code> requires exactly 3 segments. <code>payment.success</code> (only 2 segments) does <strong>not</strong> match. This trips up engineers in interviews.</p>
+
+<h3><span class="step-num">3</span>Inspect in the management UI</h3>
+<ul>
+  <li><strong>Exchanges</strong> → <code>ecommerce.topic</code> → see binding patterns</li>
+  <li>The <strong>"Publish message"</strong> tab on the exchange page lets you experiment with topics interactively</li>
+</ul>
+
+<div class="callout"><strong>Key takeaway.</strong> Topic = pattern matching. Use it when consumers want to opt in to <em>categories</em> of events.</div>
+</div>
+
+<!-- ================== PHASE 6 — DEEP DIVE ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 6 — DEEP DIVE</span> Internal Working</h2>
+
+<h3>1. Wildcard rules (memorise these)</h3>
+<table>
+  <tr><th>Symbol</th><th>Matches</th><th>Example</th></tr>
+  <tr><td><code>*</code></td><td>Exactly ONE word (segment between dots)</td><td><code>order.*</code> matches <code>order.created</code> but NOT <code>order.payment.success</code>.</td></tr>
+  <tr><td><code>#</code></td><td>ZERO or more words</td><td><code>order.#</code> matches <code>order</code>, <code>order.created</code>, <code>order.payment.success</code>.</td></tr>
+  <tr><td>(literal)</td><td>That literal segment</td><td><code>payment</code> matches only <code>payment</code>.</td></tr>
+</table>
+
+<h3>2. The topic routing rule</h3>
+<pre><code>Topic key = "order.payment.success"
+
+For each binding (queue, pattern):
+    if pattern matches the routing key (per * and # rules):
+        deliver_copy_to(queue)
+
+Bindings in this phase:
+  order.#       → phase6.order.queue
+  *.payment.*   → phase6.payment.queue
+  #             → phase6.audit.queue
+
+  routing_key="order.payment.success" matches all three patterns
+  routing_key="order.created"         matches order.# and # only
+  routing_key="user.payment.failed"   matches *.payment.* and # only
+  routing_key="inventory.low"         matches # only</code></pre>
+
+<h3>3. Producer flow</h3>
+<pre><code>POST /api/v1/phase6/publish  {"topic":"order.payment.success","event":"paid"}
+   ▼
+EventProducer.publish("order.payment.success", payload)
+   ▼
+rabbitTemplate.convertAndSend("ecommerce.topic", "order.payment.success", payload)
+   ▼
+broker walks bindings, finds 3 matches → 3 deliveries</code></pre>
+
+<h3>4. Negative tests / edge cases</h3>
+<table>
+  <tr><th>Request</th><th>Where it lands</th><th>Lesson</th></tr>
+  <tr><td><code>{"topic":"","event":"x"}</code></td><td>HTTP 400</td><td><code>@NotBlank</code> on topic.</td></tr>
+  <tr><td><code>{"topic":"payment.success","event":"x"}</code></td><td>Audit queue only</td><td>2 segments. <code>*.payment.*</code> needs 3.</td></tr>
+  <tr><td><code>{"topic":"order","event":"x"}</code></td><td>order queue + audit</td><td><code>order.#</code> matches even with zero following segments because <code>#</code> = zero or more.</td></tr>
+  <tr><td><code>{"topic":"order.payment","event":"x"}</code></td><td>order + audit (NOT payment)</td><td><code>*.payment.*</code> needs a third segment AFTER payment.</td></tr>
+  <tr><td><code>{"topic":"a.b.c.d.payment.e","event":"x"}</code></td><td>payment + audit (NOT order)</td><td><code>*.payment.*</code> requires payment as 2nd segment, not anywhere.</td></tr>
+  <tr><td><code>{"topic":"completely.unmatched","event":"x"}</code></td><td>audit only</td><td>The <code>#</code> binding is the catch-all.</td></tr>
+</table>
+
+<h3>5. Scenario — observability sink with <code>#</code></h3>
+<p>The audit queue with <code>#</code> binding receives EVERY message published to the topic exchange. This is the canonical pattern for:</p>
+<ul>
+  <li>Audit logging</li>
+  <li>Sending to a search index (Elasticsearch / OpenSearch)</li>
+  <li>Replay / debugging</li>
+</ul>
+<p>Add new event types over time → audit queue automatically receives them, no config change.</p>
+
+<h3>6. Inspect via management API</h3>
+<pre><code>GET /api/exchanges/%2F/ecommerce.topic/bindings/source
+[
+  { "routing_key": "order.#",     "destination": "phase6.order.queue" },
+  { "routing_key": "*.payment.*", "destination": "phase6.payment.queue" },
+  { "routing_key": "#",           "destination": "phase6.audit.queue" }
+]</code></pre>
+
+<h3>7. Mental model recap</h3>
+<table>
+  <tr><th>Concept</th><th>Reality</th></tr>
+  <tr><td>Topic exchange</td><td>"Copy to queues whose binding pattern matches the routing key (with <code>*</code>/<code>#</code> wildcards)."</td></tr>
+  <tr><td><code>*</code></td><td>Exactly one segment.</td></tr>
+  <tr><td><code>#</code></td><td>Zero or more segments.</td></tr>
+  <tr><td>Audit pattern</td><td>Bind one queue with <code>#</code> for catch-all observability.</td></tr>
+  <tr><td>When to choose topic vs direct</td><td>Topic when consumers want to opt-in to event <em>categories</em>; direct when keys are flat labels.</td></tr>
+</table>
+</div>
+
+<!-- ================== PHASE 7 ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 7</span> Dead Letter Queue (DLQ)</h2>
+
+<h3>What it teaches</h3>
+<p>When a message can't be processed, route it to a DLQ for triage instead of losing it or looping forever. Triggered by <code>AmqpRejectAndDontRequeueException</code>, message TTL, or queue length limits.</p>
+
+<div class="meta-grid">
+  <div>Main queue</div><div><code>phase7.main.queue</code> with <code>x-dead-letter-exchange=phase7.dlx</code></div>
+  <div>DLX</div><div><code>phase7.dlx</code> (direct)</div>
+  <div>DLQ</div><div><code>phase7.dlq</code> bound with key <code>phase7.dlq.key</code></div>
+  <div>Code locations</div><div><code>phase07/config/Phase07Config.java</code>, <code>consumer/MainConsumer.java</code>, <code>consumer/DlqInspector.java</code></div>
+</div>
+
+<h3><span class="step-num">1</span>Send a healthy message</h3>
+<pre><code>curl -X POST http://localhost:8080/api/v1/phase7/publish \
+  -H 'Content-Type: application/json' \
+  -d '{"content":"healthy","poison":false}'</code></pre>
+<pre><code>[Phase7][Main] received content='healthy' poison=false  ← processed normally</code></pre>
+
+<h3><span class="step-num">2</span>Send a poison message — watch it land in DLQ</h3>
+<pre><code>curl -X POST http://localhost:8080/api/v1/phase7/publish \
+  -H 'Content-Type: application/json' \
+  -d '{"content":"toxic-payload","poison":true}'</code></pre>
+
+<h4>Expected log</h4>
+<pre><code>[Phase7][Main] received content='toxic-payload' poison=true
+[Phase7][DLQ] dead-lettered payload={poison=true, content=toxic-payload}</code></pre>
+
+<h3><span class="step-num">3</span>Inspect in the management UI</h3>
+<ul>
+  <li><strong>Queues</strong> → <code>phase7.main.queue</code> → <strong>Features</strong> shows <code>DLX</code></li>
+  <li><strong>Queues</strong> → <code>phase7.dlq</code> → <strong>Get messages</strong> with Ack mode <em>"Nack message requeue=true"</em></li>
+  <li>Open the message — under <strong>Headers</strong> see <code>x-death</code>: array of dead-lettering events with original queue, reason, time. Production triage uses this heavily.</li>
+</ul>
+
+<h3><span class="step-num">4</span>Realistic setup</h3>
+<p>In real systems you usually do <strong>not</strong> auto-consume the DLQ. Comment <code>@Component</code> on <code>DlqInspector</code> and restart — now poison messages stack up in the DLQ for human triage.</p>
+
+<div class="callout warn"><strong>Common mistake.</strong> If you change DLX wiring later, RabbitMQ refuses to redeclare a queue with conflicting args. Solution: delete the queue from the management UI first.</div>
+</div>
+
+<!-- ================== PHASE 7 — DEEP DIVE ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 7 — DEEP DIVE</span> Internal Working</h2>
+
+<h3>1. What gets created at startup</h3>
+<pre><code>// DLX is just a regular direct exchange — "DLX" is a role, not a special type
+exchange.declare(name="phase7.dlx", type="direct", durable=true)
+
+queue.declare(name="phase7.dlq", durable=true)
+queue.bind(queue="phase7.dlq", exchange="phase7.dlx", routing_key="phase7.dlq.key")
+
+// The main queue carries the dead-letter wiring as queue arguments
+queue.declare(name="phase7.main.queue", durable=true,
+              arguments={
+                "x-dead-letter-exchange":    "phase7.dlx",
+                "x-dead-letter-routing-key": "phase7.dlq.key"
+              })
+
+basic.consume on phase7.main.queue → MainConsumer
+basic.consume on phase7.dlq        → DlqInspector</code></pre>
+<p>The dead-letter wiring is per-queue and immutable — that's why <strong>you can't change DLX args without first deleting the queue</strong>.</p>
+
+<h3>2. The 3 triggers for dead-lettering</h3>
+<table>
+  <tr><th>Trigger</th><th>How to invoke</th></tr>
+  <tr><td>Reject with <code>requeue=false</code></td><td>Throw <code>AmqpRejectAndDontRequeueException</code>, or call <code>channel.basicReject(tag, false)</code> / <code>basicNack(tag, false, false)</code> in manual-ack mode.</td></tr>
+  <tr><td>Message TTL expired</td><td>Set <code>expiration</code> property on the message, or <code>x-message-ttl</code> on the queue.</td></tr>
+  <tr><td>Queue length limit reached</td><td>Set <code>x-max-length</code> on the queue. Oldest messages overflow into the DLX.</td></tr>
+</table>
+
+<h3>3. Failure flow with <code>AmqpRejectAndDontRequeueException</code></h3>
+<pre><code>basic.deliver to MainConsumer
+   ▼
+listener method runs
+   ▼
+throws AmqpRejectAndDontRequeueException
+   ▼
+Spring AMQP listener container catches it
+   ▼
+container.basicReject(deliveryTag, requeue=false)
+   ▼
+broker checks the queue's x-dead-letter-* arguments
+   ▼
+broker republishes to "phase7.dlx" with key "phase7.dlq.key"
+   ↑ ALSO appends to the message's headers an "x-death" entry:
+   ↑   {
+   ↑     "count":      1,
+   ↑     "exchange":   "",
+   ↑     "queue":      "phase7.main.queue",
+   ↑     "reason":     "rejected",
+   ↑     "routing-keys": ["phase7.main.queue"],
+   ↑     "time":       <timestamp>
+   ↑   }
+   ▼
+Lands in phase7.dlq → DlqInspector logs it</code></pre>
+
+<h3>4. The <code>x-death</code> header — your forensic record</h3>
+<pre><code>If a message bounces through MULTIPLE queues (e.g. main → DLQ → archive),
+x-death is an ARRAY with one entry per dead-lettering event,
+in reverse-chronological order.
+
+Use it in DLQ tooling:
+  x-death[0].queue   → which queue rejected this most recently
+  x-death[0].reason  → "rejected" | "expired" | "maxlen"
+  x-death[0].count   → how many times THIS specific dead-letter event happened
+  x-death[0].time    → epoch second of the rejection
+
+Inspect in mgmt UI: Queues → phase7.dlq → Get messages → Headers panel.</code></pre>
+
+<h3>5. Negative tests / edge cases</h3>
+<table>
+  <tr><th>Request</th><th>Outcome</th><th>Why</th></tr>
+  <tr><td><code>{"content":"","poison":false}</code></td><td>HTTP 400</td><td><code>@NotBlank</code> on content.</td></tr>
+  <tr><td>Throw plain <code>RuntimeException</code> instead of <code>AmqpReject…</code> (try editing the consumer)</td><td>Default behaviour: requeue=true → infinite redelivery loop. Queue depth grows, CPU spikes, no DLQ entry.</td><td>This is the classic poison-message bug.</td></tr>
+  <tr><td>Send 100 poison messages</td><td>All 100 land in DLQ. <code>DlqInspector</code> logs all 100 at ERROR level.</td><td>The DLQ is just a queue — same scaling rules apply.</td></tr>
+  <tr><td>Delete <code>phase7.main.queue</code> from the UI, restart app</td><td>App re-declares it with current args (no problem). Now change DLX target in code, restart again → "PRECONDITION_FAILED" until you re-delete.</td><td>Queue arguments are immutable.</td></tr>
+</table>
+
+<h3>6. Realistic production setup — drop the auto-consumer</h3>
+<p>Comment <code>@Component</code> on <code>DlqInspector</code> and restart. Now poison messages stack up in <code>phase7.dlq</code>. In a real system you would:</p>
+<ol>
+  <li>Alert when <code>phase7.dlq</code> depth &gt; 0 (Prometheus / mgmt API).</li>
+  <li>Build a small triage tool that pulls a message, lets a human inspect the body + <code>x-death</code>.</li>
+  <li>Either fix the bug + re-publish to <code>phase7.main.queue</code>, or drop intentionally.</li>
+</ol>
+
+<h3>7. Inspect via management API</h3>
+<pre><code>GET /api/queues/%2F/phase7.main.queue
+{
+  "arguments": {
+    "x-dead-letter-exchange":    "phase7.dlx",
+    "x-dead-letter-routing-key": "phase7.dlq.key"
+  },
+  ...
+}
+
+GET /api/queues/%2F/phase7.dlq/get   (POST in mgmt API spec — use mgmt UI's "Get messages" instead)
+→ headers.x_death[0].reason = "rejected"</code></pre>
+
+<h3>8. Mental model recap</h3>
+<table>
+  <tr><th>Concept</th><th>Reality</th></tr>
+  <tr><td>DLX</td><td>"Dead-Letter eXchange". A regular exchange used to receive rejected messages.</td></tr>
+  <tr><td>DLQ</td><td>The queue bound to the DLX. Where dead-lettered messages physically sit.</td></tr>
+  <tr><td>Trigger</td><td>Reject (requeue=false), TTL, or maxlen.</td></tr>
+  <tr><td>Idiomatic Spring trigger</td><td>Throw <code>AmqpRejectAndDontRequeueException</code> in your listener.</td></tr>
+  <tr><td><code>x-death</code></td><td>Array of dead-lettering events appended to message headers. Use it for forensics.</td></tr>
+  <tr><td>Don't auto-consume the DLQ in prod</td><td>You'd just lose the visibility into failures. Let humans (or replay tooling) decide.</td></tr>
+</table>
+</div>
+
+<!-- ================== PHASE 8 ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 8</span> Retry with Exponential Backoff</h2>
+
+<h3>What it teaches</h3>
+<p>Multiple in-process attempts with growing delays, then DLQ on exhaustion. Stateless retry — broker doesn't see the redeliveries (queue depth stays clean).</p>
+
+<div class="meta-grid">
+  <div>Queue</div><div><code>phase8.retry.queue</code></div>
+  <div>Retry policy</div><div>3 attempts, backoff 500ms → ×2.0 → cap 5000ms</div>
+  <div>Recoverer</div><div><code>RepublishMessageRecoverer</code> → <code>phase8.retry.dlx</code> → <code>phase8.retry.dlq</code></div>
+  <div>Code locations</div><div><code>phase08/config/Phase08Config.java</code>, <code>consumer/RetryConsumer.java</code>, <code>consumer/RetryDlqInspector.java</code></div>
+</div>
+
+<h3><span class="step-num">1</span>Recover after 2 failures</h3>
+<pre><code>curl -X POST http://localhost:8080/api/v1/phase8/send \
+  -H 'Content-Type: application/json' \
+  -d '{"content":"flaky-A","failUntilAttempt":2}'</code></pre>
+
+<h4>Expected log — note the timestamps</h4>
+<pre><code>26.801  attempt=1 ...   ← fail
+27.307  attempt=2 ...   ← ~500ms backoff, fail
+28.309  attempt=3 ...   ← ~1000ms backoff, success
+        DONE on attempt=3</code></pre>
+
+<h3><span class="step-num">2</span>Exhaust retries → DLQ</h3>
+<pre><code>curl -X POST http://localhost:8080/api/v1/phase8/send \
+  -H 'Content-Type: application/json' \
+  -d '{"content":"poison-Z","failUntilAttempt":99}'</code></pre>
+<pre><code>attempt=1 ... fail
+attempt=2 ... fail
+attempt=3 ... fail
+[Phase8][DLQ] retries exhausted — body={...,"content":"poison-Z"}
+              cause='Forced failure on attempt 3'</code></pre>
+
+<h3><span class="step-num">3</span>Inspect DLQ headers</h3>
+<ul>
+  <li><strong>Queues</strong> → <code>phase8.retry.dlq</code> → <strong>Get messages</strong></li>
+  <li>Under <strong>Headers</strong> see <code>x-exception-message</code>, <code>x-exception-stacktrace</code>, <code>x-original-exchange</code> — set by <code>RepublishMessageRecoverer</code></li>
+</ul>
+
+<div class="callout">
+  <strong>Stateless vs stateful retry.</strong>
+  <ul>
+    <li><strong>Stateless</strong> (this phase): in-memory, broker only sees one delivery. Use for short retry windows.</li>
+    <li><strong>Stateful</strong>: each retry is a real broker redelivery, attempt count in headers. Survives consumer restarts. Use for retry windows of minutes/hours.</li>
+  </ul>
+</div>
+</div>
+
+<!-- ================== PHASE 8 — DEEP DIVE ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 8 — DEEP DIVE</span> Internal Working</h2>
+
+<h3>1. The retry interceptor's anatomy</h3>
+<pre><code>RetryInterceptorBuilder.stateless()
+    .maxAttempts(3)                       ← total attempts INCLUDING the first
+    .backOffOptions(500L, 2.0, 5_000L)    ← initial=500ms, multiplier=2.0, max=5000ms
+    .recoverer(republishMessageRecoverer) ← what to do AFTER attempt 3 fails
+    .build();</code></pre>
+
+<h3>2. Backoff math</h3>
+<pre><code>attempt 1 fails → wait 500 ms
+attempt 2 fails → wait 500 * 2.0 = 1000 ms
+attempt 3 fails → wait 1000 * 2.0 = 2000 ms (would be next, but cap at maxAttempts=3)
+                → recoverer kicks in instead → republish to RETRY_DLX → DLQ
+
+Cap behaviour:
+  next_delay = min(prev_delay * multiplier, maxInterval)
+  With max=5000 ms, after a few attempts each wait flattens at 5 s.
+  Useful when downstream needs significant time to recover.</code></pre>
+
+<h3>3. The retry chain in detail</h3>
+<pre><code>basic.deliver to RetryConsumer
+   ▼
+[Spring Retry interceptor]
+   ▼
+attempt 1: invoke listener method
+   │ throws? → catch, sleep(500), goto attempt 2
+   │ success → ack, done
+   ▼
+attempt 2: invoke listener method
+   │ throws? → catch, sleep(1000), goto attempt 3
+   │ success → ack, done
+   ▼
+attempt 3: invoke listener method
+   │ throws? → all attempts exhausted → call recoverer
+   │ success → ack, done
+   ▼
+[RepublishMessageRecoverer]
+   │ rabbitTemplate.send("phase8.retry.dlx", "phase8.retry.dead", message)
+   │ stamps headers:
+   │   x-exception-message    : "Forced failure on attempt 3"
+   │   x-exception-stacktrace : <full stack>
+   │   x-original-exchange    : ""
+   │   x-original-routingKey  : "phase8.retry.queue"
+   │
+   ▼
+returns to interceptor → Spring acks the ORIGINAL delivery
+   (so the broker sees ONE delivery, not three!)
+   ▼
+Message lands in phase8.retry.dlq</code></pre>
+
+<h3>4. Why the broker only sees ONE delivery</h3>
+<p>This is what "stateless retry" means. The retries happen <strong>in-process, in the listener container thread</strong>. The broker has already delivered the message and is waiting for an ack. After all retries (success or recoverer), the container sends one ack — the broker thinks delivery succeeded. The message's <code>redelivered</code> flag is <code>false</code> the whole time.</p>
+
+<p><strong>Implication:</strong> if the JVM crashes during retry attempt 2, the message stays unacked → broker redelivers (with <code>redelivered=true</code>) → retry chain restarts from attempt 1. <strong>Stateless retry doesn't survive process restarts.</strong> Use <strong>stateful retry</strong> (header-based attempt counter) for long retry windows.</p>
+
+<h3>5. Negative tests / scenarios</h3>
+<table>
+  <tr><th>Request</th><th>What you observe</th></tr>
+  <tr><td><code>{"content":"easy","failUntilAttempt":0}</code></td><td>1 log line: <code>attempt=1 ... DONE on attempt=1</code>. No backoff.</td></tr>
+  <tr><td><code>{"content":"flake-1","failUntilAttempt":1}</code></td><td>2 log lines, ~500 ms gap. Succeeds on attempt 2.</td></tr>
+  <tr><td><code>{"content":"flake-2","failUntilAttempt":2}</code></td><td>3 log lines, ~500 ms / ~1000 ms gaps. Succeeds on attempt 3.</td></tr>
+  <tr><td><code>{"content":"poison","failUntilAttempt":99}</code></td><td>3 attempts, then DLQ. <code>RetryDlqInspector</code> logs the original cause.</td></tr>
+  <tr><td><code>{"content":"","failUntilAttempt":1}</code></td><td>HTTP 400 (<code>@NotBlank</code>).</td></tr>
+  <tr><td>Send 5 poison messages back-to-back</td><td>They serialize through the consumer one-by-one (each takes ~1.5 s of retries before DLQ). Watch <code>phase8.retry.queue</code> Ready count climb during the burst.</td></tr>
+</table>
+
+<h3>6. The forensic value of the recoverer</h3>
+<p><code>RepublishMessageRecoverer</code> writes the original exception into headers so triage doesn't need the original log:</p>
+<pre><code>Mgmt UI → Queues → phase8.retry.dlq → Get messages → Headers panel:
+
+x-exception-message    "Forced failure on attempt 3"
+x-exception-stacktrace "java.lang.IllegalStateException: Forced failure on attempt 3
+                          at com.learning.rabbitmq.phase08.consumer.RetryConsumer.onMessage(...)
+                          at jdk.internal.reflect.GeneratedMethodAccessor25.invoke(...)
+                          at ..."
+x-original-exchange    ""
+x-original-routingKey  "phase8.retry.queue"</code></pre>
+
+<h3>7. Stateless vs stateful retry — when to switch</h3>
+<table>
+  <tr><th>Need</th><th>Use</th></tr>
+  <tr><td>Retry &lt; 1 minute total, fast process</td><td>Stateless (this phase). Simple, fast, in-memory.</td></tr>
+  <tr><td>Retry windows in minutes/hours, must survive restarts</td><td>Stateful — set <code>RetryInterceptorBuilder.stateful()</code>. Each attempt is a real broker redelivery, attempt count is stored in message headers.</td></tr>
+  <tr><td>Need backoff between consumer restarts (e.g., outage cooldown)</td><td>Stateful with header-based <code>x-retry-count</code> + a TTL queue (delay queue pattern).</td></tr>
+</table>
+
+<h3>8. Mental model recap</h3>
+<table>
+  <tr><th>Concept</th><th>Reality</th></tr>
+  <tr><td>Stateless retry</td><td>In-memory, in-thread. Broker sees 1 delivery.</td></tr>
+  <tr><td>Recoverer</td><td>What runs after the last attempt fails. <code>RepublishMessageRecoverer</code> sends to a DLX with rich headers.</td></tr>
+  <tr><td>Backoff</td><td>Math: <code>next = min(prev × multiplier, max)</code>.</td></tr>
+  <tr><td>Phase 7 vs 8</td><td>Phase 7 = "fail once → DLQ". Phase 8 = "fail N times with growing delay → DLQ".</td></tr>
+</table>
+</div>
+
+<!-- ================== PHASE 9 ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 9</span> Persistence &amp; Durability</h2>
+
+<h3>What it teaches</h3>
+<p>Three independent flags decide what survives a broker restart:</p>
+<table>
+  <tr><th>Layer</th><th>Flag</th><th>Effect</th></tr>
+  <tr><td>Queue</td><td><code>durable=true</code></td><td>Queue definition survives restart</td></tr>
+  <tr><td>Exchange</td><td><code>durable=true</code></td><td>Exchange definition survives restart</td></tr>
+  <tr><td>Message</td><td><code>delivery_mode=2</code></td><td>Message body fsynced to disk</td></tr>
+</table>
+<p><strong>You need all three</strong> for full durability.</p>
+
+<h3><span class="step-num">1</span>Pile up messages without consumers</h3>
+<p>Phase 9 has <em>no</em> consumer on purpose — messages stay in the queue so we can prove what survives a restart.</p>
+<pre><code>for i in 1 2 3; do
+  curl -X POST http://localhost:8080/api/v1/phase9/persistent \
+    -H 'Content-Type: application/json' -d "{\"content\":\"P-$i\"}"
+  curl -X POST http://localhost:8080/api/v1/phase9/transient \
+    -H 'Content-Type: application/json' -d "{\"content\":\"T-$i\"}"
+done</code></pre>
+
+<h3><span class="step-num">2</span>Confirm queue state</h3>
+<pre><code>/opt/homebrew/sbin/rabbitmqctl list_queues name messages durable | grep phase9
+# phase9.durable.queue    3   true
+# phase9.transient.queue  3   false</code></pre>
+
+<h3><span class="step-num">3</span>Restart RabbitMQ</h3>
+<pre><code>brew services restart rabbitmq
+# (or: docker compose restart rabbitmq)</code></pre>
+
+<h3><span class="step-num">4</span>Confirm what survived</h3>
+<pre><code>/opt/homebrew/sbin/rabbitmqctl list_queues name messages durable | grep phase9
+# phase9.durable.queue    3   true   ← messages survived
+# phase9.transient.queue  0   false  ← non-durable: messages gone (queue may even be gone)</code></pre>
+
+<div class="callout tip"><strong>Key takeaway.</strong> Durable queue + persistent message = bullet-proof. Anything else is best-effort.</div>
+</div>
+
+<!-- ================== PHASE 9 — DEEP DIVE ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 9 — DEEP DIVE</span> Internal Working</h2>
+
+<h3>1. The full durability matrix</h3>
+<table>
+  <tr><th>Queue durable</th><th>Exchange durable</th><th>Message persistent</th><th>What survives broker restart?</th></tr>
+  <tr><td>true</td><td>true</td><td>true (delivery_mode=2)</td><td><span class="ok">Everything: queue, exchange, messages</span></td></tr>
+  <tr><td>true</td><td>true</td><td>false (delivery_mode=1)</td><td>Queue + exchange survive, <span class="no">messages lost</span></td></tr>
+  <tr><td>true</td><td>false</td><td>true</td><td>Queue survives, <span class="no">exchange + bindings + messages lost</span></td></tr>
+  <tr><td>false</td><td>any</td><td>any</td><td><span class="no">Queue is deleted on restart, all messages lost</span></td></tr>
+</table>
+<p>Phase 9 declares both queues with these flags so you can see all states side-by-side:</p>
+<pre><code>QueueBuilder.durable("phase9.durable.queue").build()        // durable=true
+QueueBuilder.nonDurable("phase9.transient.queue").build()   // durable=false</code></pre>
+
+<h3>2. How "persistent" is implemented in RabbitMQ</h3>
+<pre><code>delivery_mode property on the AMQP message:
+  1 = NON_PERSISTENT  → broker holds in RAM only
+  2 = PERSISTENT      → broker writes to a message store on disk
+
+For a durable queue + persistent message:
+  publish → broker writes to message store (mnesia + queue index files)
+          → fsync at periodic intervals (or before ack to publisher
+             if publisher confirms are enabled)
+          → message survives even kill -9 of the broker
+
+For a non-durable queue:
+  delivery_mode is moot — the queue itself is RAM-only.
+  Restart deletes the queue and everything in it.</code></pre>
+
+<h3>3. The producer — explicit delivery mode</h3>
+<pre><code>rabbitTemplate.convertAndSend(queueName, payload, message -> {
+    message.getMessageProperties().setDeliveryMode(MessageDeliveryMode.PERSISTENT);
+    return message;
+});
+
+The MessagePostProcessor lambda is the official Spring AMQP hook for tweaking
+message properties pre-send. By default Jackson2JsonMessageConverter ALREADY
+sets delivery_mode=2, but here we make it explicit for the demo.</code></pre>
+
+<h3>4. The killer demo, re-run carefully</h3>
+<ol>
+  <li>Start with empty Phase 9 queues. Confirm via mgmt API or CLI.</li>
+  <li>Send 3 persistent messages → durable queue, then 3 non-persistent → transient queue.</li>
+  <li>Verify state:
+    <pre><code>/opt/homebrew/sbin/rabbitmqctl list_queues name messages durable | grep phase9
+phase9.durable.queue    3   true
+phase9.transient.queue  3   false</code></pre>
+  </li>
+  <li>Restart the broker:
+    <pre><code>brew services restart rabbitmq</code></pre>
+  </li>
+  <li>Verify state after:
+    <pre><code>phase9.durable.queue    3   true     ← messages survived
+phase9.transient.queue  0   false    ← queue re-declared by app, but empty</code></pre>
+  </li>
+</ol>
+
+<h3>5. Negative tests / edge cases</h3>
+<table>
+  <tr><th>Scenario</th><th>Outcome</th></tr>
+  <tr><td>Send a PERSISTENT message to <code>phase9.transient.queue</code> (non-durable queue)</td><td>Restart broker → message lost. The queue is RAM-only; no amount of <code>delivery_mode=2</code> on the message saves it.</td></tr>
+  <tr><td>Send a NON_PERSISTENT message to <code>phase9.durable.queue</code></td><td>Restart broker → queue survives, message lost. The queue is on disk but the message body wasn't.</td></tr>
+  <tr><td>Send to a queue with <code>auto-delete=true</code> while no consumer is connected</td><td>Queue deletes itself the moment last consumer disconnects. Used for short-lived RPC reply queues.</td></tr>
+  <tr><td>Send to a queue with <code>x-message-ttl=5000</code></td><td>Message disappears after 5 s if not consumed (or dead-letters if DLX wired).</td></tr>
+</table>
+
+<h3>6. Inspect via management API</h3>
+<pre><code>GET /api/queues/%2F/phase9.durable.queue
+{
+  "durable": true,
+  "messages": 3,
+  "messages_persistent": 3,    ← persistent count, separately tracked
+  "message_bytes_persistent": 600,
+  ...
+}
+
+GET /api/queues/%2F/phase9.transient.queue
+{
+  "durable": false,
+  "messages": 3,
+  "messages_persistent": 0,    ← nothing on disk even if you set delivery_mode=2
+  ...
+}</code></pre>
+
+<h3>7. Mental model recap</h3>
+<table>
+  <tr><th>Layer</th><th>Flag</th><th>What it does</th></tr>
+  <tr><td>Queue</td><td><code>durable=true</code></td><td>Queue definition is written to broker config (mnesia). Survives restart.</td></tr>
+  <tr><td>Exchange</td><td><code>durable=true</code></td><td>Same for exchanges. Bindings are stored alongside.</td></tr>
+  <tr><td>Message</td><td><code>delivery_mode=2</code></td><td>Body is written to the message store (disk). Without this, the body is RAM-only even on a durable queue.</td></tr>
+  <tr><td>Trade-off</td><td>—</td><td>Persistence costs disk I/O. Use non-persistent for "lossy is fine" messages (real-time metrics, ephemeral chat).</td></tr>
+</table>
+</div>
+
+<!-- ================== PHASE 10 ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 10</span> Mini System: Order → Payment → Notification</h2>
+
+<h3>What it teaches</h3>
+<p>A real microservice flow over a topic exchange. The HTTP request returns instantly with the order; payment + notification happen asynchronously. If a service is down, its messages wait on its queue.</p>
+
+<div class="meta-grid">
+  <div>Exchange</div><div><code>ecommerce.events</code> (topic, durable)</div>
+  <div>Routing keys</div><div><code>order.created</code>, <code>order.paid</code>, <code>order.payment_failed</code></div>
+  <div>Queues</div><div><code>phase10.payment.queue</code> ← <code>order.created</code><br><code>phase10.notification.queue</code> ← <code>order.paid</code> + <code>order.payment_failed</code></div>
+  <div>Decline rule</div><div>amount ≥ 1000 → declined</div>
+  <div>Code locations</div><div><code>phase10/event/OrderEvents.java</code>, <code>service/OrderService.java</code>, <code>PaymentService.java</code>, <code>NotificationService.java</code></div>
+</div>
+
+<h3><span class="step-num">1</span>Place an approved order</h3>
+<pre><code>curl -X POST http://localhost:8080/api/v1/orders \
+  -H 'Content-Type: application/json' \
+  -d '{"customerEmail":"alice@example.com","amount":250}'</code></pre>
+
+<h4>Expected response (synchronous)</h4>
+<pre><code>{
+  "status": "OK",
+  "message": "Order placed; payment + notification will follow asynchronously",
+  "payload": {
+    "orderId": "ORD-f084c724",
+    "customerEmail": "alice@example.com",
+    "amount": 250,
+    "createdAt": "..."
+  },
+  "timestamp": "..."
+}</code></pre>
+
+<h4>Expected log (asynchronous pipeline)</h4>
+<pre><code>[Phase10][OrderService]        published order.created orderId=ORD-f084c724 amount=250
+[Phase10][PaymentService]      processing payment for orderId=ORD-f084c724 amount=250
+[Phase10][PaymentService]      APPROVED orderId=ORD-f084c724 paymentRef=PAY-6221640e
+[Phase10][NotificationService] EMAIL ✅ Order ORD-f084c724 paid (paymentRef=PAY-...)</code></pre>
+
+<h3><span class="step-num">2</span>Place a declined order</h3>
+<pre><code>curl -X POST http://localhost:8080/api/v1/orders \
+  -H 'Content-Type: application/json' \
+  -d '{"customerEmail":"bob@example.com","amount":1500}'</code></pre>
+<pre><code>[Phase10][PaymentService]      DECLINED orderId=ORD-25ea0234
+[Phase10][NotificationService] EMAIL ❌ Order ORD-25ea0234 payment failed: Amount exceeds decline threshold</code></pre>
+
+<h3><span class="step-num">3</span>Test resilience — kill a service</h3>
+<ol>
+  <li>Comment out <code>@RabbitListener</code> on <code>PaymentService.onOrderCreated</code> and restart.</li>
+  <li>Place 5 orders — HTTP responses are still instant.</li>
+  <li>Check the management UI: <code>phase10.payment.queue</code> shows <strong>5 messages waiting</strong>.</li>
+  <li>Re-enable the listener, restart — payment service drains the backlog and downstream notifications fire.</li>
+</ol>
+
+<h3><span class="step-num">4</span>Inspect in the management UI</h3>
+<ul>
+  <li><strong>Exchanges</strong> → <code>ecommerce.events</code> → 3 bindings (one to payment queue, two to notification queue)</li>
+  <li><strong>Queues</strong> → both phase10 queues — watch counts during a burst of orders</li>
+</ul>
+
+<div class="callout"><strong>Key takeaway.</strong> Each service owns its queue. Producers publish to the exchange without knowing who listens. Adding a service = bind a new queue. This is the foundation of every event-driven architecture.</div>
+</div>
+
+<!-- ================== PHASE 10 — DEEP DIVE ================== -->
+<div class="phase">
+<h2><span class="badge">PHASE 10 — DEEP DIVE</span> Internal Working</h2>
+
+<h3>1. The full event-flow diagram</h3>
+<pre><code>┌─────────────┐
+│ HTTP client │  POST /api/v1/orders {"customerEmail":"alice@x","amount":250}
+└──────┬──────┘
+       │ (sync, milliseconds)
+       ▼
+┌─────────────────────────────────────────────┐
+│ Phase10Controller → OrderService            │
+│   publishes "order.created" with the event  │
+└──────┬──────────────────────────────────────┘
+       │
+       ▼
+┌─────────────────────────────────────┐
+│ exchange "ecommerce.events" (topic) │
+└──┬──────────────────────────────┬───┘
+   │ key=order.created            │ key=order.paid / order.payment_failed
+   ▼                              ▼ (only after PaymentService publishes them)
+┌────────────────────────┐    ┌─────────────────────────────┐
+│ phase10.payment.queue  │    │ phase10.notification.queue  │
+└──────────┬─────────────┘    └─────────────┬───────────────┘
+           │                                │
+           ▼                                ▼
+┌────────────────────────┐    ┌─────────────────────────────┐
+│ PaymentService         │    │ NotificationService         │
+│ (decides approve/decline)│  │ (dispatches on routing key) │
+│ publishes order.paid    │    └─────────────────────────────┘
+│ or order.payment_failed │
+└────────────────────────┘</code></pre>
+
+<h3>2. Why one queue receives TWO routing keys</h3>
+<p>The notification queue is bound twice:</p>
+<pre><code>queue.bind(notification.queue, ecommerce.events, "order.paid")
+queue.bind(notification.queue, ecommerce.events, "order.payment_failed")</code></pre>
+<p>That means <strong>both</strong> "paid" and "payment_failed" events flow into the same queue. The consumer dispatches on the AMQP <code>received_routing_key</code> header:</p>
+<pre><code>@RabbitListener(queues = ...NOTIFICATION_QUEUE)
+public void onEvent(@Payload Map&lt;String, Object&gt; payload,
+                    @Header(AmqpHeaders.RECEIVED_ROUTING_KEY) String routingKey) {
+    switch (routingKey) {
+        case "order.paid"           → send "yay" email
+        case "order.payment_failed" → send "sorry" email
+    }
+}</code></pre>
+<p>This is the canonical "one queue, multiple event types, type-via-routing-key" pattern.</p>
+
+<h3>3. Typed events vs generic Maps</h3>
+<p>Earlier phases used <code>Map&lt;String, Object&gt;</code> for simplicity. Phase 10 uses <strong>Java records</strong>:</p>
+<pre><code>public record OrderCreated(String orderId, String customerEmail,
+                           BigDecimal amount, Instant createdAt) {}
+public record OrderPaid(String orderId, String paymentRef, Instant paidAt) {}
+public record OrderPaymentFailed(String orderId, String reason, Instant failedAt) {}</code></pre>
+<p>The producer sends a record; <code>Jackson2JsonMessageConverter</code> serializes it. The consumer's parameter type drives deserialization — <code>PaymentService</code> takes <code>OrderCreated</code> directly, while <code>NotificationService</code> takes <code>Map</code> because it serves multiple event types.</p>
+
+<h3>4. The decline rule (where the business logic lives)</h3>
+<pre><code>private static final BigDecimal DECLINE_THRESHOLD = new BigDecimal("1000");
+
+if (order.amount().compareTo(DECLINE_THRESHOLD) >= 0) {
+    publish OrderPaymentFailed
+} else {
+    publish OrderPaid
+}</code></pre>
+<p>This is intentionally trivial. In a real payment service it would be a fraud-check + payment-gateway call.</p>
+
+<h3>5. Negative tests / validation</h3>
+<table>
+  <tr><th>Request</th><th>Outcome</th><th>Why</th></tr>
+  <tr><td><code>{"customerEmail":"not-an-email","amount":250}</code></td><td>HTTP 400</td><td><code>@Email</code> on customerEmail.</td></tr>
+  <tr><td><code>{"customerEmail":"a@b.com","amount":-10}</code></td><td>HTTP 400</td><td><code>@Positive</code> on amount.</td></tr>
+  <tr><td><code>{"customerEmail":"a@b.com","amount":0}</code></td><td>HTTP 400</td><td><code>@Positive</code> rejects zero (use <code>@PositiveOrZero</code> if zero should pass).</td></tr>
+  <tr><td><code>{"amount":250}</code></td><td>HTTP 400</td><td><code>@NotNull</code> on customerEmail.</td></tr>
+  <tr><td>Boundary: amount = 999.99</td><td>Approved (just under threshold)</td><td>Decline rule is <code>&gt;= 1000</code>.</td></tr>
+  <tr><td>Boundary: amount = 1000.00</td><td>Declined</td><td>Same — exactly the threshold triggers decline.</td></tr>
+</table>
+
+<h3>6. Resilience demo — kill PaymentService mid-flight</h3>
+<ol>
+  <li>Comment <code>@RabbitListener</code> on <code>PaymentService.onOrderCreated</code> and restart the app.</li>
+  <li>Place 5 orders. HTTP responses are still instant (<code>OrderService</code> just publishes and returns).</li>
+  <li>UI → Queues → <code>phase10.payment.queue</code>: Ready=5, Consumers=0.</li>
+  <li>Re-enable the listener, restart. Ready drops to 0; the 5 backlogged orders all process. Watch the <code>NotificationService</code> log fire 5 times.</li>
+</ol>
+<p>This is the asynchronous resilience event-driven architecture gives you. The customer who placed the order at step 2 didn't wait for any of this — they got their HTTP 200 back in milliseconds.</p>
+
+<h3>7. Scenario — multiple concurrent orders</h3>
+<pre><code>for i in 1 2 3 4 5; do
+  curl -s -X POST http://localhost:8080/api/v1/orders \
+    -H 'Content-Type: application/json' \
+    -d "{\"customerEmail\":\"cust-$i@x.com\",\"amount\":$((100 * i + 50))}" &
+done
+wait
+
+# 5 orders fired in parallel.
+# OrderService publishes 5 events.
+# PaymentService processes them serially (one consumer, default prefetch).
+# NotificationService processes outcomes in parallel arrival order.</code></pre>
+
+<h3>8. Scaling the payment service horizontally</h3>
+<p>Add concurrency in <code>application.yml</code>:</p>
+<pre><code>spring:
+  rabbitmq:
+    listener:
+      simple:
+        concurrency: 3
+        max-concurrency: 10</code></pre>
+<p>Now <code>PaymentService</code> runs up to 10 messages in parallel. Same code, no changes — just configuration. The exchange + queue + binding are unchanged.</p>
+
+<h3>9. Inspect via management API</h3>
+<pre><code>GET /api/exchanges/%2F/ecommerce.events/bindings/source
+[
+  { "routing_key": "order.created",        "destination": "phase10.payment.queue" },
+  { "routing_key": "order.paid",           "destination": "phase10.notification.queue" },
+  { "routing_key": "order.payment_failed", "destination": "phase10.notification.queue" }
+]</code></pre>
+
+<h3>10. Mental model recap</h3>
+<table>
+  <tr><th>Concept</th><th>Reality</th></tr>
+  <tr><td>Service ownership</td><td>Each service owns its queue. The exchange is the shared contract.</td></tr>
+  <tr><td>Publish-and-forget</td><td>Producers publish events, never call services. Adding a consumer = bind a queue.</td></tr>
+  <tr><td>Routing-key dispatch</td><td>One queue can hold multiple event types; switch on <code>received_routing_key</code> in the consumer.</td></tr>
+  <tr><td>Decoupling in time</td><td>If a service is down, its messages wait on its queue. The producer doesn't know or care.</td></tr>
+  <tr><td>Decoupling in space</td><td>Services don't know each other's hostnames. They only know the exchange + their own queue.</td></tr>
+  <tr><td>What's missing for production</td><td>Idempotency keys (consumer side), publisher confirms (producer side), distributed tracing across services. All ready for a Phase 11.</td></tr>
+</table>
+</div>
+
+<!-- ================== APPENDIX ================== -->
+<div class="phase">
+<h2>Appendix A — Sending all phases at once</h2>
+
+<p>Save this script as <code>send-all.sh</code> for quick smoke-testing the whole project:</p>
+
+<pre><code>#!/bin/bash
+BASE=http://localhost:8080
+
+echo "=== Phase 1 ==="
+curl -s -X POST $BASE/api/v1/phase1/publish -H 'Content-Type: application/json' \
+  -d '{"content":"phase1 test"}'; echo
+
+echo "=== Phase 2 ==="
+curl -s -X POST "$BASE/api/v1/phase2/publish?count=6"; echo
+
+echo "=== Phase 3 (success) ==="
+curl -s -X POST $BASE/api/v1/phase3/submit -H 'Content-Type: application/json' \
+  -d '{"task":"send-email","costMillis":1500,"shouldFail":false}'; echo
+
+echo "=== Phase 3 (fail → drop) ==="
+curl -s -X POST $BASE/api/v1/phase3/submit -H 'Content-Type: application/json' \
+  -d '{"task":"flaky-job","costMillis":300,"shouldFail":true}'; echo
+
+echo "=== Phase 4 ==="
+curl -s -X POST $BASE/api/v1/phase4/notify -H 'Content-Type: application/json' \
+  -d '{"userId":"u-42","message":"Order shipped"}'; echo
+
+echo "=== Phase 5 (info, warning, error) ==="
+for level in info warning error; do
+  curl -s -X POST $BASE/api/v1/phase5/log -H 'Content-Type: application/json' \
+    -d "{\"level\":\"$level\",\"message\":\"$level event\"}"; echo
+done
+
+echo "=== Phase 6 (4 topics) ==="
+for t in order.created order.payment.success user.payment.failed inventory.low; do
+  curl -s -X POST $BASE/api/v1/phase6/publish -H 'Content-Type: application/json' \
+    -d "{\"topic\":\"$t\",\"event\":\"$t evt\"}"; echo
+done
+
+echo "=== Phase 7 (healthy + poison) ==="
+curl -s -X POST $BASE/api/v1/phase7/publish -H 'Content-Type: application/json' \
+  -d '{"content":"good","poison":false}'; echo
+curl -s -X POST $BASE/api/v1/phase7/publish -H 'Content-Type: application/json' \
+  -d '{"content":"bad","poison":true}'; echo
+
+echo "=== Phase 8 (recover, then exhaust) ==="
+curl -s -X POST $BASE/api/v1/phase8/send -H 'Content-Type: application/json' \
+  -d '{"content":"flaky-A","failUntilAttempt":2}'; echo
+curl -s -X POST $BASE/api/v1/phase8/send -H 'Content-Type: application/json' \
+  -d '{"content":"poison-Z","failUntilAttempt":99}'; echo
+
+echo "=== Phase 9 (persistent + transient) ==="
+curl -s -X POST $BASE/api/v1/phase9/persistent -H 'Content-Type: application/json' \
+  -d '{"content":"survives"}'; echo
+curl -s -X POST $BASE/api/v1/phase9/transient -H 'Content-Type: application/json' \
+  -d '{"content":"vanishes"}'; echo
+
+echo "=== Phase 10 (approved + declined) ==="
+curl -s -X POST $BASE/api/v1/orders -H 'Content-Type: application/json' \
+  -d '{"customerEmail":"alice@example.com","amount":250}'; echo
+curl -s -X POST $BASE/api/v1/orders -H 'Content-Type: application/json' \
+  -d '{"customerEmail":"bob@example.com","amount":1500}'; echo
+
+echo
+echo "Done. tail -F /tmp/rabbitmq-mastery.log to see the per-phase logs."</code></pre>
+
+<p>Then run:</p>
+<pre><code>chmod +x send-all.sh
+./send-all.sh</code></pre>
+
+<h2>Appendix B — How to observe everything</h2>
+
+<table>
+  <tr><th>Where</th><th>What you see</th></tr>
+  <tr><td>App log (<code>/tmp/rabbitmq-mastery.log</code>)</td><td>Every <code>[PhaseN][Producer]</code> and <code>[PhaseN][Consumer]</code> line — your end-to-end trace</td></tr>
+  <tr><td>Management UI → Queues</td><td>Live message counts (Ready / Unacked / Total), consumer count, prefetch, durability</td></tr>
+  <tr><td>Management UI → Queues → click a queue → Get messages</td><td>Peek at message body and headers without consuming (set Ack mode = Nack requeue=true)</td></tr>
+  <tr><td>Management UI → Exchanges</td><td>Exchange type, durability, bindings (which keys go to which queues)</td></tr>
+  <tr><td>Management UI → Connections / Channels</td><td>Confirm app is connected (you'll see <code>spring-rabbitmq-...</code> connection)</td></tr>
+  <tr><td><code>rabbitmqctl list_queues name messages durable</code></td><td>Authoritative CLI snapshot of every queue</td></tr>
+</table>
+
+<h2>Appendix C — Common mistakes</h2>
+
+<ul>
+  <li><strong>Auto-acking long tasks.</strong> If the worker crashes, the message is gone. Use manual ack for long-running work.</li>
+  <li><strong>No prefetch limit.</strong> A slow worker hogs messages. Set <code>prefetch=1</code> for fairness on heavy tasks.</li>
+  <li><strong>Throwing generic <code>RuntimeException</code> and expecting DLQ.</strong> Default behaviour requeues forever. Use <code>AmqpRejectAndDontRequeueException</code> or wire a retry interceptor + recoverer.</li>
+  <li><strong>Durable queue with non-persistent messages.</strong> Queue survives restart, messages don't. Use both.</li>
+  <li><strong>Mismatched queue arguments.</strong> Redeclaring with different DLX args fails the channel. Delete the old queue first.</li>
+  <li><strong>Topic wildcard confusion.</strong> <code>*</code> matches one segment, <code>#</code> matches zero or more. <code>*.payment.*</code> does NOT match <code>payment.success</code>.</li>
+  <li><strong>No DLQ.</strong> Always have a terminal sink; otherwise poison messages block real work.</li>
+</ul>
+
+<p class="small">Generated for the rabbitmq-mastery project at <code>/Users/pranavsingh/IdeaProjects/rabbitmq-mastery</code>.</p>
+
+</div>
+
+<!-- ============================================================== -->
+<!-- ============   PART III — INTERVIEW QUESTIONS   ============== -->
+<!-- ============================================================== -->
+
+<h1>Part III — RabbitMQ Interview Questions (Beginner to Advanced)</h1>
+<p class="header-strip">60 short, easy-English Q&amp;A grouped by category. Each question has a one-paragraph answer and a real-life or project example. Read it once before any RabbitMQ interview — answers are concise so you can revise the whole list in 30 minutes.</p>
+
+<div class="toc">
+  <strong>Categories</strong>
+  <ol>
+    <li>Basic — Fundamentals (Q1–Q10)</li>
+    <li>Conceptual — Deep understanding (Q11–Q20)</li>
+    <li>Practical / Scenario-based (Q21–Q30)</li>
+    <li>Tricky / Confusing (Q31–Q40)</li>
+    <li>Coding / Spring Boot (Q41–Q50)</li>
+    <li>Real-World Design (Q51–Q60)</li>
+  </ol>
+</div>
+
+<!-- ============   1. BASIC   ============ -->
+<div class="phase">
+<h2>1. Basic Questions (Fundamentals)</h2>
+
+<h3>Q1. What is RabbitMQ?</h3>
+<p><strong>A:</strong> RabbitMQ is a message broker — open-source software that takes messages from one program and delivers them to another, like a post office for software.</p>
+<p><strong>Example:</strong> An "order placed" message in our project is dropped by the Order Service into RabbitMQ, and Payment Service reads it later.</p>
+
+<h3>Q2. What is a queue?</h3>
+<p><strong>A:</strong> A queue is a line of messages waiting to be processed. First in, first out (FIFO).</p>
+<p><strong>Example:</strong> <code>phase1.basic.queue</code> in our project holds messages until <code>BasicConsumer</code> reads them.</p>
+
+<h3>Q3. What is an exchange?</h3>
+<p><strong>A:</strong> An exchange is a router inside RabbitMQ. It takes a message from a producer and decides which queue(s) should receive it.</p>
+<p><strong>Example:</strong> <code>notifications.fanout</code> sends every notification to email, SMS, and push queues.</p>
+
+<h3>Q4. What is a binding?</h3>
+<p><strong>A:</strong> A binding is a connection between an exchange and a queue. It tells the exchange "send messages to this queue when this rule matches".</p>
+<p><strong>Example:</strong> In Phase 5 we bind <code>phase5.error.queue</code> to <code>logs.direct</code> with binding key <code>error</code>.</p>
+
+<h3>Q5. What is a routing key?</h3>
+<p><strong>A:</strong> A routing key is a label set by the producer when publishing. The exchange uses it to find matching bindings.</p>
+<p><strong>Example:</strong> Phase 5 producer publishes with routing key <code>error</code>.</p>
+
+<h3>Q6. What is a producer?</h3>
+<p><strong>A:</strong> A producer is a program that sends messages.</p>
+<p><strong>Example:</strong> <code>BasicProducer</code> in Phase 1, <code>OrderService</code> in Phase 10.</p>
+
+<h3>Q7. What is a consumer?</h3>
+<p><strong>A:</strong> A consumer is a program that receives and processes messages.</p>
+<p><strong>Example:</strong> <code>BasicConsumer</code> in Phase 1, <code>PaymentService</code> in Phase 10.</p>
+
+<h3>Q8. Difference between queue and exchange?</h3>
+<p><strong>A:</strong> An exchange decides where a message goes. A queue holds the message until a consumer reads it.</p>
+<p><strong>Example:</strong> Producer sends to exchange <code>logs.direct</code> with routing key <code>error</code>; the exchange copies the message into the bound queue <code>phase5.error.queue</code>.</p>
+
+<h3>Q9. What is AMQP?</h3>
+<p><strong>A:</strong> AMQP (Advanced Message Queuing Protocol) is the wire-level protocol RabbitMQ uses. It defines frames like <code>basic.publish</code>, <code>basic.consume</code>, <code>basic.ack</code>.</p>
+<p><strong>Example:</strong> When Spring AMQP sends a message, under the hood it sends a <code>basic.publish</code> AMQP frame on a channel.</p>
+
+<h3>Q10. What is a message broker?</h3>
+<p><strong>A:</strong> A message broker is software that takes messages from senders and delivers them to receivers, taking care of routing, queueing, and persistence.</p>
+<p><strong>Example:</strong> RabbitMQ, ActiveMQ, IBM MQ, AWS SQS are all message brokers.</p>
+</div>
+
+<!-- ============   2. CONCEPTUAL   ============ -->
+<div class="phase">
+<h2>2. Conceptual Questions (Deep Understanding)</h2>
+
+<h3>Q11. How does RabbitMQ work internally?</h3>
+<p><strong>A:</strong> Producer sends to an exchange → exchange checks bindings → matching queue(s) get the message → consumer subscribes → broker pushes message to consumer → consumer acks → broker removes the message.</p>
+<p><strong>Example:</strong> In Phase 4, one publish triggers 3 deliveries — broker copies the message to all 3 fan-out queues.</p>
+
+<h3>Q12. What happens when a message is published?</h3>
+<p><strong>A:</strong> The producer sends a <code>basic.publish</code> frame containing the exchange name, routing key, and body. The broker matches bindings and stores a copy in each matching queue.</p>
+<p><strong>Example:</strong> Publishing with routing key <code>order.payment.success</code> on <code>ecommerce.topic</code> matches three patterns in Phase 6, so 3 queues each get a copy.</p>
+
+<h3>Q13. Difference between routing key and binding key?</h3>
+<p><strong>A:</strong> Routing key is set by the producer per message. Binding key is set on the binding (between exchange and queue) at setup time. The exchange compares them.</p>
+<p><strong>Example:</strong> In Phase 5, binding key <code>error</code> is fixed on the binding; routing key <code>error</code> is set by the producer when publishing an error log.</p>
+
+<h3>Q14. What is a channel?</h3>
+<p><strong>A:</strong> A channel is a lightweight virtual connection inside one TCP connection. Many channels share one socket, which avoids opening too many sockets.</p>
+<p><strong>Example:</strong> Spring AMQP's <code>CachingConnectionFactory</code> opens one TCP connection and multiple channels — one per producer thread or listener.</p>
+
+<h3>Q15. What is a connection?</h3>
+<p><strong>A:</strong> A connection is the TCP socket between your app and the broker. Inside it you can open many channels.</p>
+<p><strong>Example:</strong> Our Spring Boot app holds one connection to <code>localhost:5672</code> and runs all phases through channels on top of it.</p>
+
+<h3>Q16. How does a consumer get messages — push or pull?</h3>
+<p><strong>A:</strong> Push. Once a consumer subscribes with <code>basic.consume</code>, the broker pushes messages to it as they arrive (limited by prefetch).</p>
+<p><strong>Example:</strong> <code>@RabbitListener</code> creates a subscription; we never poll — messages just arrive in the listener thread.</p>
+
+<h3>Q17. What is consumer ack?</h3>
+<p><strong>A:</strong> An ack tells the broker "I have processed this message; you can delete it." Until acked, the broker keeps the message and can redeliver it if the consumer crashes.</p>
+<p><strong>Example:</strong> In Phase 3 we ack manually after the heavy work finishes. In Phase 1 Spring acks automatically when the listener method returns.</p>
+
+<h3>Q18. What is the default exchange?</h3>
+<p><strong>A:</strong> The unnamed exchange (<code>""</code>) that is built into RabbitMQ. It auto-binds every queue to itself with the queue name as binding key. So <code>publish("", "myQueue", body)</code> goes straight to <code>myQueue</code>.</p>
+<p><strong>Example:</strong> Phase 1 uses the default exchange — that's why we don't declare any exchange in <code>Phase01Config</code>.</p>
+
+<h3>Q19. Why do we need an exchange — can't a producer send directly to a queue?</h3>
+<p><strong>A:</strong> Because exchanges allow routing flexibility — fan-out, pattern matching, multiple destinations. Producers send to a logical "concept" (the exchange), not a physical queue. This decouples them from consumers.</p>
+<p><strong>Example:</strong> In Phase 4 the producer doesn't know about email/sms/push queues; it just publishes to <code>notifications.fanout</code>. Adding a Slack queue later requires zero producer changes.</p>
+
+<h3>Q20. What is FIFO ordering in queues?</h3>
+<p><strong>A:</strong> First In, First Out — messages are delivered in the order they were enqueued, as long as there is one consumer and no requeue/retry.</p>
+<p><strong>Example:</strong> Phase 1 with one consumer preserves order. Phase 2 with two workers does NOT preserve global order (round-robin spreads them out).</p>
+</div>
+
+<!-- ============   3. PRACTICAL / SCENARIO   ============ -->
+<div class="phase">
+<h2>3. Practical / Scenario-Based Questions</h2>
+
+<h3>Q21. How would you design a notification system using RabbitMQ?</h3>
+<p><strong>A:</strong> Use a fanout exchange and bind one queue per channel (email, SMS, push). The producer publishes once; every channel gets a copy.</p>
+<p><strong>Example:</strong> Phase 4. <code>notifications.fanout</code> + 3 queues. Add a Slack queue tomorrow — zero producer changes.</p>
+
+<h3>Q22. What happens if a consumer crashes?</h3>
+<p><strong>A:</strong> If the message was unacked, the broker redelivers it to another consumer (or the same one when it restarts). With manual ack and durable queue + persistent message, no message is lost.</p>
+<p><strong>Example:</strong> In Phase 3 with <code>costMillis=10000</code>, kill the app mid-task — restart and the message is redelivered with <code>redelivered=true</code>.</p>
+
+<h3>Q23. How to handle high load?</h3>
+<p><strong>A:</strong> (1) Add more consumers on the same queue (horizontal scaling). (2) Tune prefetch count. (3) Use durable + persistent for safety. (4) Add multiple instances of your app behind a load balancer.</p>
+<p><strong>Example:</strong> Phase 2 demo — adding WorkerB doubles throughput vs WorkerA alone.</p>
+
+<h3>Q24. How to handle slow consumers?</h3>
+<p><strong>A:</strong> Set <code>prefetch=1</code> so the broker doesn't push too many messages to a slow consumer. Add more consumers if one isn't enough.</p>
+<p><strong>Example:</strong> Phase 3 sets prefetch=1 in <code>manualAckListenerContainerFactory</code>, so a 30-second job doesn't hog 10 messages.</p>
+
+<h3>Q25. How do you scale consumers horizontally?</h3>
+<p><strong>A:</strong> Run more instances of the consumer app, OR set <code>concurrency</code> on the listener container, OR add more <code>@RabbitListener</code> methods on the same queue.</p>
+<p><strong>Example:</strong> In <code>application.yml</code> set <code>spring.rabbitmq.listener.simple.concurrency: 5</code> — 5 listener threads share the queue.</p>
+
+<h3>Q26. How to ensure messages are not lost on broker restart?</h3>
+<p><strong>A:</strong> Use durable queue + persistent message. Both flags are required.</p>
+<p><strong>Example:</strong> Phase 9 demo — durable queue + <code>delivery_mode=2</code> survives <code>brew services restart rabbitmq</code>; the transient queue loses its messages.</p>
+
+<h3>Q27. How to send the same message to multiple services?</h3>
+<p><strong>A:</strong> Use a fanout exchange with one queue per service.</p>
+<p><strong>Example:</strong> Phase 4. One <code>POST /api/v1/phase4/notify</code> reaches 3 consumers.</p>
+
+<h3>Q28. How to send different messages to different services?</h3>
+<p><strong>A:</strong> Use a direct or topic exchange and route by routing key.</p>
+<p><strong>Example:</strong> Phase 5 — <code>info</code> goes only to the info queue, <code>error</code> only to the error queue.</p>
+
+<h3>Q29. How to retry a failed message?</h3>
+<p><strong>A:</strong> Use Spring's <code>RetryInterceptor</code> with backoff, or manually nack with requeue=true. Combine with a DLQ for terminal failures.</p>
+<p><strong>Example:</strong> Phase 8 — 3 attempts with 500/1000/2000 ms backoff, then a <code>RepublishMessageRecoverer</code> sends to <code>phase8.retry.dlq</code>.</p>
+
+<h3>Q30. How to debug stuck messages?</h3>
+<p><strong>A:</strong> (1) Open the management UI. (2) Check the queue's "Unacked" count — high means a consumer holds them but isn't acking. (3) Use "Get messages" with Ack mode "Nack requeue=true" to peek without consuming. (4) Check consumer logs for thrown exceptions.</p>
+<p><strong>Example:</strong> If <code>phase3.work.queue</code> shows Unacked=1 but no progress in logs, the worker is hung inside <code>Thread.sleep</code> or a stuck DB call.</p>
+</div>
+
+<!-- ============   4. TRICKY / CONFUSING   ============ -->
+<div class="phase">
+<h2>4. Tricky / Confusing Questions</h2>
+
+<h3>Q31. Durable queue vs persistent message — what's the difference?</h3>
+<p><strong>A:</strong> Durable queue = queue definition survives broker restart. Persistent message = message body is written to disk. You need BOTH for messages to survive a broker restart.</p>
+<p><strong>Example:</strong> Phase 9. <code>phase9.durable.queue</code> + <code>delivery_mode=2</code> survives. <code>phase9.transient.queue</code> + <code>delivery_mode=1</code> does not.</p>
+
+<h3>Q32. DLQ vs Retry — when to use what?</h3>
+<p><strong>A:</strong> Retry for transient failures (network glitch, downstream slow). DLQ as a terminal sink when retries are exhausted or the failure is permanent.</p>
+<p><strong>Example:</strong> Phase 8 combines both — retry first, then DLQ.</p>
+
+<h3>Q33. Fanout vs Topic vs Direct — when to use which?</h3>
+<p><strong>A:</strong> Fanout = broadcast to all. Direct = exact label match. Topic = pattern match with wildcards.</p>
+<p><strong>Example:</strong> Phase 4 (fanout) for notifications, Phase 5 (direct) for log levels, Phase 6 (topic) for event categories.</p>
+
+<h3>Q34. Auto-ack vs manual-ack — pros and cons?</h3>
+<p><strong>A:</strong> Auto = simple, but you lose messages if the work isn't done by the time the method returns. Manual = control, but you must remember to ack — forgetting causes "Unacked" leaks.</p>
+<p><strong>Example:</strong> Phase 1 (auto) is fine for a quick log line. Phase 3 (manual) is right for a 2-second task.</p>
+
+<h3>Q35. Stateless retry vs stateful retry — what's the difference?</h3>
+<p><strong>A:</strong> Stateless retries happen in the consumer's memory; broker sees only one delivery; cannot survive consumer restart. Stateful retries are real broker redeliveries with attempt count in headers; survive restarts.</p>
+<p><strong>Example:</strong> Phase 8 uses stateless. For a 2-hour retry window across deploys, you'd use stateful with a delay-queue pattern.</p>
+
+<h3>Q36. What is the difference between requeue=true and requeue=false?</h3>
+<p><strong>A:</strong> requeue=true puts the message back on the queue (it'll be delivered again). requeue=false drops the message — but if the queue has a DLX configured, the broker dead-letters it instead of dropping.</p>
+<p><strong>Example:</strong> Phase 7 throws <code>AmqpRejectAndDontRequeueException</code> → requeue=false → DLX → <code>phase7.dlq</code>.</p>
+
+<h3>Q37. What is the difference between * and # in topic exchange?</h3>
+<p><strong>A:</strong> <code>*</code> matches exactly ONE word. <code>#</code> matches ZERO or more words.</p>
+<p><strong>Example:</strong> Pattern <code>order.*</code> matches <code>order.created</code> but not <code>order.payment.success</code>. Pattern <code>order.#</code> matches both.</p>
+
+<h3>Q38. Can we have multiple consumers on one queue? Multiple queues for one consumer?</h3>
+<p><strong>A:</strong> Yes to both. Multiple consumers on one queue → round-robin. One <code>@RabbitListener</code> can subscribe to multiple queues by listing them.</p>
+<p><strong>Example:</strong> Phase 2 has two consumers on one queue. <code>@RabbitListener(queues = {"q1", "q2"})</code> listens to two.</p>
+
+<h3>Q39. What's the difference between RabbitMQ and Kafka?</h3>
+<p><strong>A:</strong> RabbitMQ = push-based message broker, queues, ack/nack, complex routing. Kafka = log-based, pull-based, partitioned, optimized for huge throughput and event sourcing. RabbitMQ is great for complex routing; Kafka is great for high-volume streaming.</p>
+<p><strong>Example:</strong> Order/Payment/Notification events fit RabbitMQ perfectly. A real-time clickstream of millions of events per second fits Kafka.</p>
+
+<h3>Q40. What is "at-least-once" vs "at-most-once" delivery?</h3>
+<p><strong>A:</strong> At-least-once = message is delivered one or more times; consumer might see duplicates; need idempotency. At-most-once = message is delivered zero or one times; possible loss but no duplicates.</p>
+<p><strong>Example:</strong> Manual ack + retries = at-least-once. Auto ack with no retry = at-most-once.</p>
+</div>
+
+<!-- ============   5. CODING / SPRING BOOT   ============ -->
+<div class="phase">
+<h2>5. Coding / Spring Boot Questions</h2>
+
+<h3>Q41. How to configure RabbitMQ in Spring Boot?</h3>
+<p><strong>A:</strong> Add <code>spring-boot-starter-amqp</code> to <code>pom.xml</code> and set <code>spring.rabbitmq.host/port/username/password</code> in <code>application.yml</code>. Spring Boot auto-creates <code>ConnectionFactory</code>, <code>RabbitAdmin</code>, and <code>RabbitTemplate</code> beans.</p>
+<p><strong>Example:</strong> See our <code>application.yml</code> and <code>RabbitCommonConfig.java</code>.</p>
+
+<h3>Q42. How does @RabbitListener work?</h3>
+<p><strong>A:</strong> Spring scans for <code>@RabbitListener</code>-annotated methods on Spring beans. For each one, it creates a listener container that subscribes to the queue with <code>basic.consume</code>. When a message arrives, Spring deserialises the body and calls your method.</p>
+<p><strong>Example:</strong> <code>BasicConsumer.onMessage</code> in Phase 1.</p>
+
+<h3>Q43. How to declare a queue in Spring Boot?</h3>
+<p><strong>A:</strong> Define a <code>@Bean</code> of type <code>Queue</code>. <code>RabbitAdmin</code> auto-declares it on the broker at startup.</p>
+<p><strong>Example:</strong> <code>@Bean public Queue basicQueue() { return QueueBuilder.durable("phase1.basic.queue").build(); }</code></p>
+
+<h3>Q44. How to declare a binding?</h3>
+<p><strong>A:</strong> Define a <code>@Bean</code> of type <code>Binding</code>, using <code>BindingBuilder.bind(queue).to(exchange).with(routingKey)</code>.</p>
+<p><strong>Example:</strong> See <code>Phase05Config.infoBinding()</code>.</p>
+
+<h3>Q45. What is RabbitTemplate?</h3>
+<p><strong>A:</strong> Spring AMQP's helper class for the producer side. Methods like <code>convertAndSend(exchange, routingKey, body)</code> handle serialization, channel pooling, and frame creation.</p>
+<p><strong>Example:</strong> Used in every producer in the project.</p>
+
+<h3>Q46. How to send a message in Spring Boot?</h3>
+<p><strong>A:</strong> Inject <code>RabbitTemplate</code> and call <code>convertAndSend(exchange, routingKey, payload)</code>. Spring handles JSON conversion via the configured <code>MessageConverter</code>.</p>
+<p><strong>Example:</strong> <code>rabbitTemplate.convertAndSend("logs.direct", "error", payload);</code></p>
+
+<h3>Q47. How to receive a message in Spring Boot?</h3>
+<p><strong>A:</strong> Annotate a method with <code>@RabbitListener(queues = "queueName")</code> on a Spring bean. The method's parameter type drives JSON deserialization.</p>
+<p><strong>Example:</strong> <code>@RabbitListener(queues = "phase1.basic.queue") public void onMessage(Map&lt;String,Object&gt; payload) { ... }</code></p>
+
+<h3>Q48. How to use manual ack in Spring Boot?</h3>
+<p><strong>A:</strong> Create a custom <code>SimpleRabbitListenerContainerFactory</code> with <code>setAcknowledgeMode(MANUAL)</code>. On the listener, take a <code>Channel</code> + <code>@Header(AmqpHeaders.DELIVERY_TAG) long tag</code> and call <code>channel.basicAck(tag, false)</code>.</p>
+<p><strong>Example:</strong> <code>Phase03Config.manualAckListenerContainerFactory</code> + <code>WorkConsumer.onMessage</code>.</p>
+
+<h3>Q49. How to configure retries in Spring Boot?</h3>
+<p><strong>A:</strong> Build a <code>RetryOperationsInterceptor</code> with <code>RetryInterceptorBuilder</code>, set max attempts and backoff, attach a recoverer, and add it to a custom listener container factory's advice chain.</p>
+<p><strong>Example:</strong> See <code>Phase08Config.retryInterceptor</code>.</p>
+
+<h3>Q50. How to set prefetch count in Spring Boot?</h3>
+<p><strong>A:</strong> Set <code>spring.rabbitmq.listener.simple.prefetch</code> in <code>application.yml</code>, or call <code>factory.setPrefetchCount(N)</code> on a custom container factory.</p>
+<p><strong>Example:</strong> Phase 3's factory sets <code>prefetch=1</code>.</p>
+</div>
+
+<!-- ============   6. REAL-WORLD DESIGN   ============ -->
+<div class="phase">
+<h2>6. Real-World Design Questions</h2>
+
+<h3>Q51. How to design Order → Payment → Notification flow?</h3>
+<p><strong>A:</strong> Use a topic exchange (<code>ecommerce.events</code>). OrderService publishes <code>order.created</code>. PaymentService consumes it and publishes <code>order.paid</code> or <code>order.payment_failed</code>. NotificationService consumes both. All async; HTTP returns instantly.</p>
+<p><strong>Example:</strong> Phase 10 of this project.</p>
+
+<h3>Q52. How do microservices talk to each other via RabbitMQ?</h3>
+<p><strong>A:</strong> Each service publishes events to a shared exchange and consumes from its own queue. Services don't call each other directly. New services = new queues bound to the exchange.</p>
+<p><strong>Example:</strong> Phase 10. OrderService doesn't know about PaymentService — only the exchange and the routing key contract.</p>
+
+<h3>Q53. How to design audit logging for events?</h3>
+<p><strong>A:</strong> Bind one queue with <code>#</code> on a topic exchange. It receives every message regardless of routing key. Have an audit consumer write to a database / search index.</p>
+<p><strong>Example:</strong> Phase 6's <code>phase6.audit.queue</code> is bound with <code>#</code> — perfect template for an audit sink.</p>
+
+<h3>Q54. How would you fan-out an event to email, SMS, and push?</h3>
+<p><strong>A:</strong> Fanout exchange + 3 queues, one per channel. Producer publishes once; all 3 consumers act independently.</p>
+<p><strong>Example:</strong> Phase 4.</p>
+
+<h3>Q55. How to handle order events that need a fraud check before payment?</h3>
+<p><strong>A:</strong> Add a FraudService bound to <code>order.created</code>. It publishes <code>order.fraud_passed</code> or <code>order.fraud_failed</code>. PaymentService listens to <code>order.fraud_passed</code> instead of <code>order.created</code>.</p>
+<p><strong>Example:</strong> Variant of Phase 10 — change PaymentService's binding key, add a new service bound to <code>order.created</code>.</p>
+
+<h3>Q56. How to ensure payment is processed exactly once?</h3>
+<p><strong>A:</strong> RabbitMQ gives at-least-once. To get effectively exactly-once, store an idempotency key (e.g., <code>orderId</code>) in the database and skip processing if it's already there.</p>
+<p><strong>Example:</strong> In our PaymentService, before charging, check <code>SELECT 1 FROM payments WHERE order_id = ?</code> — skip if found.</p>
+
+<h3>Q57. How would you replay messages for debugging?</h3>
+<p><strong>A:</strong> Either consume from the DLQ and re-publish to the original exchange, or use the Shovel/Federation plugins. For long-term storage + replay, you'd usually combine RabbitMQ with Kafka or with an audit DB.</p>
+<p><strong>Example:</strong> Pull a message from <code>phase8.retry.dlq</code>, fix the bug, then publish it back to <code>phase8.retry.queue</code>.</p>
+
+<h3>Q58. How to monitor RabbitMQ in production?</h3>
+<p><strong>A:</strong> Watch (1) queue depth, (2) consumer count, (3) ack rate, (4) DLQ depth, (5) connection/channel count, (6) memory and disk usage. Use the management API or Prometheus exporter.</p>
+<p><strong>Example:</strong> Alert if any queue's <code>messages</code> exceeds 10,000 or its <code>consumers</code> drops to 0.</p>
+
+<h3>Q59. How to handle a flood of messages (back-pressure)?</h3>
+<p><strong>A:</strong> (1) Add more consumers. (2) Set <code>prefetch</code> sensibly. (3) Use queue length limits + DLQ overflow. (4) Use publisher confirms + slow producers down on confirm-not-received.</p>
+<p><strong>Example:</strong> Set <code>x-max-length</code> on a queue so old messages dead-letter to a "slow-path" queue when the system is overloaded.</p>
+
+<h3>Q60. How to migrate from synchronous REST to async RabbitMQ?</h3>
+<p><strong>A:</strong> Step 1: introduce the broker; have the calling service publish an event in addition to the existing REST call. Step 2: build the async consumer; verify it produces the same effect. Step 3: remove the REST call. Strangler pattern — incremental, safe.</p>
+<p><strong>Example:</strong> If your monolith has <code>OrderService.charge()</code> calling Payment via REST, first add <code>publishOrderCreated()</code> next to it. Once the new PaymentService consumer is stable in prod, delete the REST call.</p>
+</div>
+
+<!-- ============   FINAL NOTE   ============ -->
+<div class="phase">
+<h2>Quick revision tips before the interview</h2>
+<ul>
+  <li><strong>Memorise the 4 exchange types</strong> in one sentence each.</li>
+  <li><strong>Know durable vs persistent</strong> cold — it's the most-asked tricky question.</li>
+  <li><strong>Be ready to draw</strong> the Order → Payment → Notification flow on a whiteboard.</li>
+  <li><strong>Quote AMQP frames</strong> by name (basic.publish, basic.consume, basic.ack) — it signals depth.</li>
+  <li><strong>Always pair retry with DLQ</strong> in your answer — interviewers want to hear "terminal sink".</li>
+  <li><strong>Mention idempotency</strong> when asked about delivery semantics.</li>
+</ul>
+
+<p class="small">⮕ This section should be added at the end of the existing PDF.</p>
+</div>
+
+<!-- ============================================================== -->
+<!-- ============   PART IV — ENTERPRISE USE CASE   =============== -->
+<!-- ============================================================== -->
+
+<h1>Part IV — How RabbitMQ is Used in Real Enterprise Systems</h1>
+<p class="header-strip">A senior-architect view of how RabbitMQ is used in production microservice platforms — the kind that move thousands of business documents per minute between an API layer, a processing engine, transformation services, partner connectors, and notification services. Simple English, interview-ready.</p>
+
+<div class="toc">
+  <strong>What you'll learn in Part IV</strong>
+  <ol>
+    <li>Enterprise usage of RabbitMQ — the API → Processing → Transformation → Notification chain</li>
+    <li>Internal flow with failure handling, retries, and DLQ</li>
+    <li>Enterprise-level interview questions (Q&amp;A)</li>
+    <li>RabbitMQ vs Kafka — clear, simple comparison</li>
+    <li>Why enterprise systems pick RabbitMQ (and when Kafka wins)</li>
+    <li>End-to-end real-world flow: Order → Transform → Send to Partner → Notify User</li>
+  </ol>
+</div>
+
+<!-- ============   PART 1 — ENTERPRISE USAGE   ============ -->
+<div class="phase">
+<h2>1. Enterprise Usage of RabbitMQ</h2>
+
+<p>In a real enterprise platform, you usually do NOT have a single Spring Boot app handling everything. You have many microservices, each with one job. RabbitMQ sits between them as the "delivery system".</p>
+
+<h3>A typical enterprise message flow</h3>
+<pre><code>┌──────────────────┐    HTTP     ┌──────────────────┐    AMQP     ┌──────────────────┐
+│  External Client │ ──────────&gt; │   API Service    │ ──────────&gt; │  Processing      │
+│  (browser / B2B) │             │ (REST/Spring MVC)│             │  Engine          │
+└──────────────────┘             └──────────────────┘             └─────────┬────────┘
+                                                                            │
+                                                                            │ AMQP (handler events)
+                                                                            ▼
+                                                            ┌────────────────────────────────┐
+                                                            │  Transformation Service        │
+                                                            │  (EDI/JSON/XML mapping)        │
+                                                            └─────────┬──────────────────────┘
+                                                                      │
+                                                  AMQP (transformed)  │
+                                                                      ▼
+                                                  ┌────────────────────────────────┐
+                                                  │  Partner Connector             │
+                                                  │  (SFTP / AS2 / HTTP push)      │
+                                                  └─────────┬──────────────────────┘
+                                                            │
+                                                AMQP (delivered)
+                                                            ▼
+                                                  ┌────────────────────────────────┐
+                                                  │  Notification Service          │
+                                                  │  (email / SMS / push)          │
+                                                  └────────────────────────────────┘</code></pre>
+
+<h3>Step-by-step</h3>
+<ol>
+  <li><strong>API service</strong> takes the HTTP request from a client, validates it, saves it, and publishes an event to RabbitMQ (e.g., <code>document.received</code>).</li>
+  <li><strong>Processing engine</strong> consumes that event. It runs business rules, decides what to do next, and may publish more events (e.g., <code>document.transform_required</code>).</li>
+  <li><strong>Transformation service</strong> consumes the transform event, converts the document into the partner's format (EDI X12, EDIFACT, JSON, XML), and publishes <code>document.transformed</code>.</li>
+  <li><strong>Partner connector</strong> picks up the transformed document and sends it to the external partner over SFTP / AS2 / HTTP. Publishes <code>document.delivered</code>.</li>
+  <li><strong>Notification service</strong> consumes the delivery event and sends an email/SMS to the user.</li>
+</ol>
+
+<h3>Why asynchronous communication?</h3>
+<ul>
+  <li><strong>Speed for the user.</strong> The HTTP client gets HTTP 200 in milliseconds. All heavy work (transformation, partner delivery) runs in the background.</li>
+  <li><strong>Survives outages.</strong> If the partner's SFTP server is down, the document waits in the connector's queue. It is not lost. When SFTP comes back, processing resumes.</li>
+  <li><strong>Independent scaling.</strong> If transformation is the bottleneck, run 10 instances of the transformation service. The other services don't change.</li>
+  <li><strong>Independent deployment.</strong> Deploy the connector service alone without touching the API service.</li>
+</ul>
+
+<h3>How decoupling helps scalability</h3>
+<table>
+  <tr><th>Coupling style</th><th>What scaling looks like</th></tr>
+  <tr><td>Tight (REST chain)</td><td>Slowest service slows down all others. Adding a new service means changing the caller's code.</td></tr>
+  <tr><td>Loose (RabbitMQ)</td><td>Each service has its own queue. Add consumers to scale that service alone. Add new services by binding new queues to the same exchange — no code change in producer.</td></tr>
+</table>
+</div>
+
+<!-- ============   PART 2 — INTERNAL FLOW   ============ -->
+<div class="phase">
+<h2>2. Internal Flow (in simple words)</h2>
+
+<h3>The four roles, in order</h3>
+
+<h4>1. Producer sends a message</h4>
+<ul>
+  <li>The producer service builds a message (usually JSON).</li>
+  <li>It calls <code>rabbitTemplate.convertAndSend(exchange, routingKey, payload)</code>.</li>
+  <li>Spring AMQP turns the object into JSON, opens a channel from a pool, and sends a single AMQP frame to the broker.</li>
+  <li>The producer is done — it does not wait for any consumer.</li>
+</ul>
+
+<h4>2. Exchange routes the message</h4>
+<ul>
+  <li>The broker looks at the exchange name in the frame.</li>
+  <li>It checks every binding on that exchange.</li>
+  <li>For every binding whose binding key matches the routing key, it places a copy of the message into the bound queue.</li>
+</ul>
+
+<h4>3. Queue stores the message</h4>
+<ul>
+  <li>The queue keeps the message in order.</li>
+  <li>If the queue is durable AND the message is persistent, the body is also written to disk.</li>
+  <li>The message stays here until a consumer is ready and acks it.</li>
+</ul>
+
+<h4>4. Consumer processes the message</h4>
+<ul>
+  <li>The consumer subscribes once at startup with <code>basic.consume</code>.</li>
+  <li>The broker pushes messages to it (limited by prefetch count).</li>
+  <li>The listener method runs, the work is done, and the consumer sends <code>basic.ack</code>.</li>
+  <li>The broker removes the message from the queue.</li>
+</ul>
+
+<h3>What happens if a service is down?</h3>
+<pre><code>Producer keeps sending → exchange keeps routing → queue keeps growing.
+Consumer is offline → messages just wait. Nothing is lost (durable + persistent).
+
+When consumer comes back online:
+→ basic.consume reconnects
+→ broker pushes the backlog
+→ consumer drains the queue at its speed</code></pre>
+<p>This is the "buffer" promise of a message broker. The system stays available even when one component is down.</p>
+
+<h3>How retry works in real systems</h3>
+<ol>
+  <li>Listener throws an exception (e.g., partner returned a temporary error).</li>
+  <li>Spring's retry interceptor catches the exception, sleeps for a backoff time, and re-runs the method.</li>
+  <li>If it fails again, sleep longer, try again.</li>
+  <li>After N attempts, the message is sent to a Dead Letter Queue with the original exception in headers.</li>
+</ol>
+<p>For long retries (hours), enterprises usually use a "delay queue" pattern: failed messages go to a queue with a TTL, and after TTL the broker dead-letters them back into the main queue for re-processing.</p>
+
+<h3>How a Dead Letter Queue (DLQ) works in real systems</h3>
+<pre><code>main.queue (with x-dead-letter-exchange = error.dlx)
+   |
+   | retry exhausted / poison rejected
+   v
+error.dlx
+   |
+   | bound queue
+   v
+error.dlq
+   |
+   v
+Operations team sees the depth alert
+   |
+   +-- triages the message (uses x-death + x-exception headers)
+   |
+   +-- decision:
+       - re-publish back to main exchange (after fix)
+       - drop
+       - move to "permanently failed" archive queue</code></pre>
+<p><strong>Production rule of thumb:</strong> alert the team when DLQ depth &gt; 0. A non-empty DLQ means a real problem nobody noticed yet.</p>
+</div>
+
+<!-- ============   PART 3 — ENTERPRISE INTERVIEW Q&A   ============ -->
+<div class="phase">
+<h2>3. Enterprise-Level Interview Questions</h2>
+
+<h3>Q1. How is RabbitMQ used in your current project?</h3>
+<p><strong>A:</strong> We use it as the backbone between microservices. The API service receives HTTP requests and publishes events to a topic exchange. The processing engine, transformation service, partner connector, and notification service each consume from their own queues bound to that exchange.</p>
+<p><strong>Example:</strong> When a partner sends a B2B document, the API publishes <code>document.received</code>. Multiple downstream services react independently.</p>
+
+<h3>Q2. Explain the end-to-end message flow in your system.</h3>
+<p><strong>A:</strong> Producer → exchange → queue → consumer. Specifically: API publishes to a topic exchange with a routing key like <code>document.received</code>. Bindings route the message to the appropriate consumer queues. Each consumer acks after processing; failed messages go to retry then DLQ.</p>
+<p><strong>Example:</strong> One inbound document can trigger transform, partner-send, audit-log, and analytics — all in parallel, with one publish.</p>
+
+<h3>Q3. How do you handle failures and retries?</h3>
+<p><strong>A:</strong> Spring's stateless retry interceptor with exponential backoff handles transient failures (3 attempts, 500/1000/2000 ms). On exhaustion, a <code>RepublishMessageRecoverer</code> moves the message to a DLQ with the original exception in headers. For long-running retries we use a delay queue with TTL.</p>
+<p><strong>Example:</strong> If a partner SFTP server is briefly down, the connector retries 3 times. If still down, the message is dead-lettered for triage.</p>
+
+<h3>Q4. How do you ensure no message loss?</h3>
+<p><strong>A:</strong> Four guards: (1) durable queues, (2) persistent messages (delivery_mode=2), (3) publisher confirms on the producer side, (4) manual ack on the consumer side. With all four, no message is lost on broker restart, app crash, or partial failure.</p>
+<p><strong>Example:</strong> A broker restart in the middle of a busy minute does not lose any document. Producers re-send if confirms are missing; consumers re-process unacked messages on reconnect.</p>
+
+<h3>Q5. How do services communicate asynchronously?</h3>
+<p><strong>A:</strong> They publish events to a shared exchange. They do NOT call each other directly. Each service has its own queue and processes events on its own schedule.</p>
+<p><strong>Example:</strong> The transformation service does not know that the partner connector exists. It just publishes <code>document.transformed</code> and moves on.</p>
+
+<h3>Q6. How do you scale a slow consumer?</h3>
+<p><strong>A:</strong> Three knobs: (1) <code>concurrency</code> on the listener factory (more threads in one app), (2) more app instances (horizontal scaling), (3) <code>prefetch</code> tuning. RabbitMQ round-robins messages across all consumers on the same queue.</p>
+<p><strong>Example:</strong> If the transformation service is the bottleneck during peak hours, we run 5 instances behind the same queue. Throughput increases linearly.</p>
+
+<h3>Q7. How do you handle ordering when needed?</h3>
+<p><strong>A:</strong> One queue + one consumer = strict FIFO. If we need ordering by some key (e.g., orderId), we use consistent hashing exchange or partition by key into multiple queues, each with one consumer.</p>
+<p><strong>Example:</strong> All events for orderId=123 go to queue-3 (because hash(123) % N = 3). One consumer reads queue-3 in order.</p>
+
+<h3>Q8. How do you make consumers idempotent?</h3>
+<p><strong>A:</strong> RabbitMQ guarantees at-least-once. To avoid duplicate processing, we store an idempotency key (message-id or business id) in a database and skip processing if it already exists.</p>
+<p><strong>Example:</strong> Before charging a payment, we check <code>SELECT 1 FROM processed WHERE order_id = ?</code>. If found, we ack and return without re-charging.</p>
+
+<h3>Q9. How do you monitor RabbitMQ in production?</h3>
+<p><strong>A:</strong> Watch queue depth, consumer count, ack rate, and DLQ depth. Use the management API or Prometheus exporter. Alert on (1) DLQ depth &gt; 0, (2) any queue with 0 consumers, (3) queue depth above a threshold.</p>
+<p><strong>Example:</strong> If the connector's queue depth jumps to 50,000, we know the partner endpoint is down before any user complains.</p>
+
+<h3>Q10. How do you debug a stuck message in production?</h3>
+<p><strong>A:</strong> Open the management UI → find the queue → "Get messages" with Ack mode "Nack requeue=true" to peek without consuming. Check the body, headers, and <code>x-death</code> for dead-letter history. Cross-check the consumer logs for exceptions.</p>
+<p><strong>Example:</strong> A document stuck in transform.dlq usually has <code>x-exception-message</code> header pointing to a missing field — fix the source data and re-publish.</p>
+
+<h3>Q11. Why use RabbitMQ instead of REST between services?</h3>
+<p><strong>A:</strong> Async + decoupled + buffered. REST forces the caller to wait and to handle the callee's failures. RabbitMQ lets the caller fire-and-forget; the system absorbs failures.</p>
+<p><strong>Example:</strong> If the partner connector is down, an REST chain would fail the user request. With RabbitMQ, the user gets HTTP 200 and the connector retries when it recovers.</p>
+
+<h3>Q12. How do you handle a poison message?</h3>
+<p><strong>A:</strong> Throw <code>AmqpRejectAndDontRequeueException</code> so it goes to the DLQ. Don't let it loop forever in the main queue. Combined with retry+backoff, this is the standard pattern.</p>
+<p><strong>Example:</strong> A document with malformed XML — three retries fail, the message lands in <code>transform.dlq</code>, an alert fires, ops team triages.</p>
+</div>
+
+<!-- ============   PART 4 — RABBITMQ vs KAFKA   ============ -->
+<div class="phase">
+<h2>4. RabbitMQ vs Kafka — Clear Comparison</h2>
+
+<h3>What is RabbitMQ?</h3>
+<p>RabbitMQ is a <strong>message broker</strong>. It pushes messages from a queue to consumers and removes them after the consumer acks. It supports complex routing (fanout, direct, topic, headers) and built-in retry/DLQ.</p>
+
+<h3>What is Kafka?</h3>
+<p>Apache Kafka is a <strong>distributed log</strong>. It stores messages in append-only files (called partitions) and consumers pull from a position (offset). Messages are NOT deleted on consume — they live for a retention period. Kafka is built for very high throughput and event sourcing.</p>
+
+<h3>Side-by-side comparison</h3>
+<table>
+  <tr><th>Aspect</th><th>RabbitMQ</th><th>Kafka</th></tr>
+  <tr>
+    <td><strong>Messaging model</strong></td>
+    <td>Queue-based. Broker pushes to consumers. Message deleted after ack.</td>
+    <td>Log-based. Consumers pull and track their own offset. Message stays for the retention period.</td>
+  </tr>
+  <tr>
+    <td><strong>Throughput</strong></td>
+    <td>Tens of thousands per second per node. Excellent for normal business loads.</td>
+    <td>Hundreds of thousands to millions per second. Built for huge volume.</td>
+  </tr>
+  <tr>
+    <td><strong>Latency</strong></td>
+    <td>Low (sub-millisecond delivery). Push-based, no polling delay.</td>
+    <td>Low to medium (depends on poll interval and batch settings).</td>
+  </tr>
+  <tr>
+    <td><strong>Routing</strong></td>
+    <td>Rich: fanout, direct, topic, headers, plugins.</td>
+    <td>Simple: topic + partition. Routing logic lives in the consumer or in stream processors.</td>
+  </tr>
+  <tr>
+    <td><strong>Ordering</strong></td>
+    <td>Per queue with one consumer. Lost when scaled.</td>
+    <td>Per partition. Strong ordering within a partition.</td>
+  </tr>
+  <tr>
+    <td><strong>Retry handling</strong></td>
+    <td>Built-in: retry interceptor, DLX/DLQ, redelivered flag.</td>
+    <td>Not built-in — usually implemented with extra topics (retry-1, retry-2, dlq).</td>
+  </tr>
+  <tr>
+    <td><strong>Replay</strong></td>
+    <td>Hard. Once acked, the message is gone.</td>
+    <td>Easy. Just rewind the consumer offset.</td>
+  </tr>
+  <tr>
+    <td><strong>Consumer state</strong></td>
+    <td>Stateless. Broker tracks acks.</td>
+    <td>Stateful. Consumer tracks offsets (in Kafka itself, group-coordinator).</td>
+  </tr>
+  <tr>
+    <td><strong>Operational complexity</strong></td>
+    <td>Simple. One broker can do a lot.</td>
+    <td>Higher. ZooKeeper / KRaft, brokers, partition rebalancing, retention tuning.</td>
+  </tr>
+  <tr>
+    <td><strong>Best at</strong></td>
+    <td>Service-to-service messaging, work queues, request/response, complex routing.</td>
+    <td>High-volume streaming, log aggregation, event sourcing, analytics pipelines.</td>
+  </tr>
+</table>
+
+<div class="callout"><strong>One-liner.</strong> RabbitMQ is a smart post office. Kafka is a big append-only logbook that anyone can read at their own pace.</div>
+</div>
+
+<!-- ============   PART 5 — WHY ENTERPRISES PICK RABBITMQ   ============ -->
+<div class="phase">
+<h2>5. Why Enterprise Systems Pick RabbitMQ</h2>
+
+<h3>Reasons to prefer RabbitMQ</h3>
+<ul>
+  <li><strong>Flexible routing.</strong> Fanout, direct, topic, headers — pick whichever fits the use case. Kafka uses topic + partition only.</li>
+  <li><strong>Easy retry and DLQ handling.</strong> Built-in support via Spring AMQP. With Kafka you have to build retry topics yourself.</li>
+  <li><strong>Good for request/response patterns.</strong> RPC-style with reply-to queue is straightforward in AMQP.</li>
+  <li><strong>Lower operational cost.</strong> A single broker (or a small cluster) handles many use cases. No partition rebalancing.</li>
+  <li><strong>Lower learning curve.</strong> Spring AMQP makes the producer/consumer code feel like normal Java methods.</li>
+  <li><strong>Per-message ack semantics.</strong> Each message can be acked or nacked individually — natural fit for business workflows.</li>
+  <li><strong>Mature management UI</strong> for debugging — peek messages, inspect headers, replay manually, purge queues.</li>
+</ul>
+
+<h3>When Kafka wins instead</h3>
+<ul>
+  <li><strong>High-volume event streaming.</strong> Millions of events per second, click-streams, telemetry, IoT.</li>
+  <li><strong>Data pipelines and ETL.</strong> Multiple consumers replaying historic data into different systems.</li>
+  <li><strong>Event sourcing.</strong> Rebuilding state from a long-lived event log.</li>
+  <li><strong>Analytics and stream processing.</strong> Tools like Kafka Streams / Flink / Spark Structured Streaming.</li>
+  <li><strong>Wide fan-out with replay.</strong> A new consumer can read everything from the start.</li>
+</ul>
+
+<div class="callout tip">
+  <strong>Rule of thumb.</strong> For inter-service messaging in a microservice platform — pick RabbitMQ. For "store every event forever and replay later" — pick Kafka. Many companies use BOTH: RabbitMQ for service-to-service workflows, Kafka for analytics/audit pipelines.
+</div>
+</div>
+
+<!-- ============   PART 6 — REAL-WORLD FLOW EXAMPLE   ============ -->
+<div class="phase">
+<h2>6. Real-World Flow Example: Order → Transform → Send to Partner → Notify User</h2>
+
+<h3>Scenario</h3>
+<p>An external partner posts a B2B document (an order, an invoice, a shipping notice) to your platform. Your platform must:</p>
+<ol>
+  <li>Receive the document via API.</li>
+  <li>Transform it from the source format into the partner's required format.</li>
+  <li>Send it to the partner's endpoint (SFTP, AS2, HTTP push).</li>
+  <li>Notify the user (email/SMS) when delivery is confirmed.</li>
+</ol>
+
+<h3>Architecture diagram</h3>
+<pre><code>┌──────────────┐
+│ External     │  HTTP POST /api/documents
+│ Partner /    │ ───────────────────────────────┐
+│ Browser      │                                 │
+└──────────────┘                                 ▼
+                                       ┌──────────────────┐
+                                       │  API Service     │
+                                       │  validate + save │
+                                       └─────────┬────────┘
+                                                 │  publish
+                                                 │  routingKey="document.received"
+                                                 ▼
+                                ┌────────────────────────────────┐
+                                │  Topic exchange: docs.events   │
+                                └─┬──────────────┬───────────┬───┘
+                                  │              │           │
+                       order.queue│   transform.queue│   audit.queue
+                                  │              │           │
+                                  ▼              ▼           ▼
+                       ┌──────────────┐  ┌──────────────┐ ┌──────────────┐
+                       │ Order Engine │  │ Transformer  │ │ Audit / ELK  │
+                       │ (rules)      │  │ (X12 / EDI)  │ │ (analytics)  │
+                       └─────┬────────┘  └─────┬────────┘ └──────────────┘
+                             │                  │
+                             │   publish         │  publish "document.transformed"
+                             ▼                  ▼
+                       ┌──────────────────────────────┐
+                       │  partner.queue              │
+                       └─────────┬────────────────────┘
+                                 │
+                                 ▼
+                       ┌──────────────────────────────┐
+                       │ Partner Connector            │
+                       │ (SFTP / AS2 push)            │
+                       └─────────┬────────────────────┘
+                                 │ on success: publish "document.delivered"
+                                 ▼
+                       ┌──────────────────────────────┐
+                       │  notify.queue               │
+                       └─────────┬────────────────────┘
+                                 ▼
+                       ┌──────────────────────────────┐
+                       │ Notification Service         │
+                       │ (email / SMS / push)         │
+                       └──────────────────────────────┘</code></pre>
+
+<h3>Where RabbitMQ is used</h3>
+<table>
+  <tr><th>Hop</th><th>Why RabbitMQ?</th></tr>
+  <tr><td>API → Order Engine</td><td>API returns HTTP 200 instantly. Heavy rules run async.</td></tr>
+  <tr><td>Order Engine → Transformer</td><td>Decouples rules from format-specific code. Easy to add new partner formats.</td></tr>
+  <tr><td>Transformer → Partner Connector</td><td>Connector retries on partner outage without blocking transformer.</td></tr>
+  <tr><td>Partner Connector → Notification Service</td><td>Notifications can be slow / external (SMTP) — must not block delivery.</td></tr>
+  <tr><td>Audit queue (bound with <code>#</code>)</td><td>Catches every event for analytics + compliance, with no producer changes.</td></tr>
+</table>
+
+<h3>Why NOT direct API calls between services</h3>
+<ul>
+  <li><strong>Outage tolerance.</strong> If the partner endpoint is down for 30 minutes, REST chains would fail every order. With RabbitMQ, orders queue up and flush automatically when the partner returns.</li>
+  <li><strong>Retry built-in.</strong> RabbitMQ + Spring retry interceptor gives you backoff retries for free.</li>
+  <li><strong>Independent scaling.</strong> Transformer can run on 10 nodes, connector on 2 — no coordination needed.</li>
+  <li><strong>Loose coupling.</strong> Adding a fraud-check service or a regulator-reporting service tomorrow just means binding a new queue. Zero change to existing services.</li>
+  <li><strong>Better failure isolation.</strong> A bug in the notification service doesn't crash order processing.</li>
+</ul>
+
+<h3>Benefits in production</h3>
+<table>
+  <tr><th>Benefit</th><th>What you observe</th></tr>
+  <tr><td>Latency</td><td>HTTP 200 in &lt; 100 ms for the API; downstream work runs async.</td></tr>
+  <tr><td>Resilience</td><td>Partial outages don't break user-facing flows.</td></tr>
+  <tr><td>Throughput</td><td>Linear scale by adding consumers; no producer change needed.</td></tr>
+  <tr><td>Auditability</td><td>Audit queue captures every event with no extra code.</td></tr>
+  <tr><td>Replay</td><td>Failed messages live in DLQ until ops decides to replay or drop.</td></tr>
+  <tr><td>Deployment safety</td><td>Each service can be deployed alone — restart the connector without touching the API.</td></tr>
+</table>
+
+<h3>Production checklist for this flow</h3>
+<ul>
+  <li>All queues + exchanges declared <code>durable=true</code>.</li>
+  <li>All publishes use <code>delivery_mode=2</code> (persistent).</li>
+  <li>Producer side: publisher confirms enabled; missing confirms retried.</li>
+  <li>Consumer side: manual ack for long work; <code>prefetch</code> tuned for fairness.</li>
+  <li>Every main queue has a DLX wired to a dedicated DLQ.</li>
+  <li>DLQs monitored: depth &gt; 0 triggers an alert.</li>
+  <li>Idempotency keys stored (orderId / messageId) so retries don't double-process.</li>
+  <li>Audit queue with <code>#</code> binding feeds analytics/observability.</li>
+  <li>Heartbeat + connection-recovery configured on the AMQP client.</li>
+</ul>
+
+<div class="callout tip">
+  <strong>Take-away.</strong> RabbitMQ in an enterprise platform is not just a "queue" — it is the nervous system. Every business event flows through it, every service is plugged into it, and every failure is caught somewhere safe (DLQ + monitoring). Once you internalise this picture, every senior interview question about microservices messaging becomes natural.
+</div>
+
+<p class="small">⮕ This section should be added at the end of the existing PDF.</p>
+</div>
+
+</body>
+</html>

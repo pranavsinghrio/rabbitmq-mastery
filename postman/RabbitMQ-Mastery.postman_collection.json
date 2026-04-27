@@ -1,0 +1,830 @@
+{
+  "info": {
+    "name": "RabbitMQ Mastery",
+    "description": "Phase-by-phase requests for the rabbitmq-mastery learning project. Each folder contains: happy paths, negative/validation tests, edge cases, management-API inspection, and a purge utility.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "item": [
+    {
+      "name": "Phase 1 - Basic Queue",
+      "description": "Single producer → single consumer. Default exchange + implicit binding by queue name.",
+      "item": [
+        {
+          "name": "1.1 Publish basic message (happy path)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"content\": \"hello rabbitmq\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase1/publish", "host": ["{{baseUrl}}"], "path": ["api","v1","phase1","publish"] },
+            "description": "Expect HTTP 200. Response contains a fresh messageId. Logs show paired [Phase1][Producer] and [Phase1][Consumer] lines with the same messageId."
+          }
+        },
+        {
+          "name": "1.2 Publish empty content (negative — expect HTTP 400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"content\": \"\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase1/publish", "host": ["{{baseUrl}}"], "path": ["api","v1","phase1","publish"] },
+            "description": "@NotBlank rejects this at the controller boundary. NO AMQP traffic — RabbitTemplate is never called."
+          }
+        },
+        {
+          "name": "1.3 Publish 5 in a row (use Collection Runner — buffering demo)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"content\": \"buffered-msg-{{$randomInt}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase1/publish", "host": ["{{baseUrl}}"], "path": ["api","v1","phase1","publish"] },
+            "description": "Open Collection Runner, select this request, set Iterations = 5, run. Combine with @Component commented on BasicConsumer to watch 5 messages stack up."
+          }
+        },
+        {
+          "name": "1.4 Inspect queue state (mgmt API)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase1.basic.queue", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase1.basic.queue"] },
+            "description": "Returns full queue state: messages, messages_unacknowledged, consumers, durable, arguments. %2F = URL-encoded vhost '/'."
+          }
+        },
+        {
+          "name": "1.5 Purge phase1.basic.queue (drop pending)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase1.basic.queue/contents", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase1.basic.queue","contents"] },
+            "description": "Empties queue without deleting it. HTTP 204 on success."
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "Phase 2 - Multiple Consumers",
+      "description": "Round-robin across WorkerA + WorkerB on a shared queue.",
+      "item": [
+        {
+          "name": "2.1 Publish batch of 6 (happy path)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/v1/phase2/publish?count=6", "host": ["{{baseUrl}}"], "path": ["api","v1","phase2","publish"], "query": [{ "key": "count", "value": "6" }] },
+            "description": "Logs alternate WorkerA, WorkerB, WorkerA, WorkerB, ... — round-robin in action."
+          }
+        },
+        {
+          "name": "2.2 count=0 (edge: nothing published)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/v1/phase2/publish?count=0", "host": ["{{baseUrl}}"], "path": ["api","v1","phase2","publish"], "query": [{ "key": "count", "value": "0" }] },
+            "description": "HTTP 200 but the for-loop body never runs. Zero AMQP frames sent."
+          }
+        },
+        {
+          "name": "2.3 count=-5 (edge: silently no-op)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/v1/phase2/publish?count=-5", "host": ["{{baseUrl}}"], "path": ["api","v1","phase2","publish"], "query": [{ "key": "count", "value": "-5" }] },
+            "description": "for-loop with negative bound never executes. Real systems should @Min(1) — this exposes a missing validation."
+          }
+        },
+        {
+          "name": "2.4 count=10000 (scale demo)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/v1/phase2/publish?count=10000", "host": ["{{baseUrl}}"], "path": ["api","v1","phase2","publish"], "query": [{ "key": "count", "value": "10000" }] },
+            "description": "Watch the broker's Publish/Deliver rate graph spike. Distribution should be ~5000 each. Verify with: grep -c WorkerA / grep -c WorkerB in the app log."
+          }
+        },
+        {
+          "name": "2.5 count missing (default kicks in)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/v1/phase2/publish", "host": ["{{baseUrl}}"], "path": ["api","v1","phase2","publish"] },
+            "description": "@RequestParam(defaultValue=\"6\") → 6 messages published."
+          }
+        },
+        {
+          "name": "2.6 Inspect queue (mgmt API) — see consumers=2",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase2.shared.queue", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase2.shared.queue"] },
+            "description": "Look for: consumers=2, consumer_capacity=1.0."
+          }
+        },
+        {
+          "name": "2.7 Purge phase2.shared.queue",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase2.shared.queue/contents", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase2.shared.queue","contents"] }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "Phase 3 - Work Queue + Manual Ack",
+      "description": "Manual ack with prefetch=1. Failure → requeue once → drop.",
+      "item": [
+        {
+          "name": "3.1 Quick success (300 ms)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"task\": \"quick-job\",\n  \"costMillis\": 300,\n  \"shouldFail\": false\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase3/submit", "host": ["{{baseUrl}}"], "path": ["api","v1","phase3","submit"] }
+          }
+        },
+        {
+          "name": "3.2 Long success (10 s)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"task\": \"slow-batch\",\n  \"costMillis\": 10000,\n  \"shouldFail\": false\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase3/submit", "host": ["{{baseUrl}}"], "path": ["api","v1","phase3","submit"] },
+            "description": "While running, hit 3.6 to see Unacked=1. Kill the app mid-task, restart — message redelivers (redelivered=true)."
+          }
+        },
+        {
+          "name": "3.3 Fail → requeue → drop",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"task\": \"flaky-job\",\n  \"costMillis\": 300,\n  \"shouldFail\": true\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase3/submit", "host": ["{{baseUrl}}"], "path": ["api","v1","phase3","submit"] },
+            "description": "Logs: processing redelivered=false → FAILED requeue=true → processing redelivered=true → FAILED requeue=false."
+          }
+        },
+        {
+          "name": "3.4 Empty task (negative — expect HTTP 400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"task\": \"\",\n  \"costMillis\": 1000,\n  \"shouldFail\": false\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase3/submit", "host": ["{{baseUrl}}"], "path": ["api","v1","phase3","submit"] },
+            "description": "@NotBlank on task. No AMQP traffic."
+          }
+        },
+        {
+          "name": "3.5 Negative costMillis (consumer-level error)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"task\": \"bad-cost\",\n  \"costMillis\": -500,\n  \"shouldFail\": false\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase3/submit", "host": ["{{baseUrl}}"], "path": ["api","v1","phase3","submit"] },
+            "description": "HTTP 200 but Thread.sleep(-500) throws IllegalArgumentException → caught → nacked → requeued once → dropped."
+          }
+        },
+        {
+          "name": "3.6 Inspect queue (mgmt API) — see prefetch=1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase3.work.queue", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase3.work.queue"] },
+            "description": "Look for: messages_unacknowledged (1 while a task runs), consumer_details[].channel_details.prefetch_count=1."
+          }
+        },
+        {
+          "name": "3.7 Purge phase3.work.queue",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase3.work.queue/contents", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase3.work.queue","contents"] }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "Phase 4 - Fanout",
+      "description": "One publish → all bound queues receive a copy. Routing key ignored.",
+      "item": [
+        {
+          "name": "4.1 Notify all channels (happy path)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"userId\": \"u-42\",\n  \"message\": \"Order shipped\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase4/notify", "host": ["{{baseUrl}}"], "path": ["api","v1","phase4","notify"] },
+            "description": "All 3 consumers (EMAIL, SMS, PUSH) log the same message — independent threads."
+          }
+        },
+        {
+          "name": "4.2 Empty userId (negative — expect HTTP 400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"userId\": \"\",\n  \"message\": \"hi\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase4/notify", "host": ["{{baseUrl}}"], "path": ["api","v1","phase4","notify"] }
+          }
+        },
+        {
+          "name": "4.3 Empty message (negative — expect HTTP 400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"userId\": \"u-1\",\n  \"message\": \"\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase4/notify", "host": ["{{baseUrl}}"], "path": ["api","v1","phase4","notify"] }
+          }
+        },
+        {
+          "name": "4.4 Burst x 20 (Collection Runner: iterations=20)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"userId\": \"u-{{$randomInt}}\",\n  \"message\": \"burst-{{$timestamp}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase4/notify", "host": ["{{baseUrl}}"], "path": ["api","v1","phase4","notify"] },
+            "description": "Each iteration causes 3 deliveries (one per bound queue). 20 iterations → 60 consumer invocations."
+          }
+        },
+        {
+          "name": "4.5 Inspect exchange bindings (mgmt API)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/exchanges/%2F/notifications.fanout/bindings/source", "host": ["{{rabbitMgmt}}"], "path": ["api","exchanges","%2F","notifications.fanout","bindings","source"] },
+            "description": "Returns 3 bindings (one per queue), all with empty routing_key (fanout ignores keys)."
+          }
+        },
+        {
+          "name": "4.6 Inspect each fan-out queue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase4.email.queue", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase4.email.queue"] }
+          }
+        },
+        {
+          "name": "4.7 Purge all 3 fan-out queues (run sequentially)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase4.email.queue/contents", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase4.email.queue","contents"] },
+            "description": "Repeat for phase4.sms.queue and phase4.push.queue (just edit the URL)."
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "Phase 5 - Direct",
+      "description": "Exact-match routing. info / warning / error → dedicated queues.",
+      "item": [
+        {
+          "name": "5.1 Log INFO (happy path)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"level\": \"info\",\n  \"message\": \"Service started\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase5/log", "host": ["{{baseUrl}}"], "path": ["api","v1","phase5","log"] }
+          }
+        },
+        {
+          "name": "5.2 Log WARNING",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"level\": \"warning\",\n  \"message\": \"High latency\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase5/log", "host": ["{{baseUrl}}"], "path": ["api","v1","phase5","log"] }
+          }
+        },
+        {
+          "name": "5.3 Log ERROR",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"level\": \"error\",\n  \"message\": \"Order #42 failed\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase5/log", "host": ["{{baseUrl}}"], "path": ["api","v1","phase5","log"] }
+          }
+        },
+        {
+          "name": "5.4 Invalid level 'err' (negative — expect HTTP 400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"level\": \"err\",\n  \"message\": \"x\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase5/log", "host": ["{{baseUrl}}"], "path": ["api","v1","phase5","log"] },
+            "description": "@Pattern(regexp=\"info|warning|error\") rejects."
+          }
+        },
+        {
+          "name": "5.5 Uppercase level 'INFO' (negative — pattern is case-sensitive)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"level\": \"INFO\",\n  \"message\": \"x\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase5/log", "host": ["{{baseUrl}}"], "path": ["api","v1","phase5","log"] }
+          }
+        },
+        {
+          "name": "5.6 Empty message (negative — expect HTTP 400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"level\": \"info\",\n  \"message\": \"\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase5/log", "host": ["{{baseUrl}}"], "path": ["api","v1","phase5","log"] }
+          }
+        },
+        {
+          "name": "5.7 Inspect direct exchange bindings (mgmt API)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/exchanges/%2F/logs.direct/bindings/source", "host": ["{{rabbitMgmt}}"], "path": ["api","exchanges","%2F","logs.direct","bindings","source"] },
+            "description": "Returns 3 bindings, each with its routing_key (info / warning / error)."
+          }
+        },
+        {
+          "name": "5.8 Publish via mgmt API with unrouted key (returns)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "body": { "mode": "raw", "raw": "{\n  \"properties\":{\"content_type\":\"application/json\"},\n  \"routing_key\":\"debug\",\n  \"payload\":\"{\\\"level\\\":\\\"debug\\\",\\\"message\\\":\\\"never lands\\\"}\",\n  \"payload_encoding\":\"string\"\n}" },
+            "url": { "raw": "{{rabbitMgmt}}/api/exchanges/%2F/logs.direct/publish", "host": ["{{rabbitMgmt}}"], "path": ["api","exchanges","%2F","logs.direct","publish"] },
+            "description": "routing_key='debug' has no binding → message is dropped (or returned if mandatory). Response includes \"routed\": false."
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "Phase 6 - Topic",
+      "description": "Pattern routing with * (one segment) and # (zero or more segments).",
+      "item": [
+        {
+          "name": "6.1 order.created → order + audit",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"topic\": \"order.created\",\n  \"event\": \"new order #42\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase6/publish", "host": ["{{baseUrl}}"], "path": ["api","v1","phase6","publish"] }
+          }
+        },
+        {
+          "name": "6.2 order.payment.success → all 3",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"topic\": \"order.payment.success\",\n  \"event\": \"paid #42\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase6/publish", "host": ["{{baseUrl}}"], "path": ["api","v1","phase6","publish"] }
+          }
+        },
+        {
+          "name": "6.3 user.payment.failed → payment + audit",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"topic\": \"user.payment.failed\",\n  \"event\": \"declined card\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase6/publish", "host": ["{{baseUrl}}"], "path": ["api","v1","phase6","publish"] }
+          }
+        },
+        {
+          "name": "6.4 inventory.low → audit only",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"topic\": \"inventory.low\",\n  \"event\": \"sku-99 below threshold\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase6/publish", "host": ["{{baseUrl}}"], "path": ["api","v1","phase6","publish"] }
+          }
+        },
+        {
+          "name": "6.5 payment.success (edge — only audit, NOT payment queue)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"topic\": \"payment.success\",\n  \"event\": \"only 2 segments\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase6/publish", "host": ["{{baseUrl}}"], "path": ["api","v1","phase6","publish"] },
+            "description": "*.payment.* requires 3 segments. This has 2 → only the # (audit) binding matches."
+          }
+        },
+        {
+          "name": "6.6 order (edge — order.# matches with zero following segments)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"topic\": \"order\",\n  \"event\": \"bare order topic\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase6/publish", "host": ["{{baseUrl}}"], "path": ["api","v1","phase6","publish"] },
+            "description": "# means 'zero or more', so 'order' alone matches order.#"
+          }
+        },
+        {
+          "name": "6.7 Empty topic (negative — expect HTTP 400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"topic\": \"\",\n  \"event\": \"x\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase6/publish", "host": ["{{baseUrl}}"], "path": ["api","v1","phase6","publish"] }
+          }
+        },
+        {
+          "name": "6.8 Inspect topic exchange bindings (mgmt API)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/exchanges/%2F/ecommerce.topic/bindings/source", "host": ["{{rabbitMgmt}}"], "path": ["api","exchanges","%2F","ecommerce.topic","bindings","source"] },
+            "description": "See order.# / *.payment.* / # patterns."
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "Phase 7 - DLQ",
+      "description": "Dead-letter exchange + queue. Failed messages → DLQ instead of being lost.",
+      "item": [
+        {
+          "name": "7.1 Healthy message",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"content\": \"good payload\",\n  \"poison\": false\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase7/publish", "host": ["{{baseUrl}}"], "path": ["api","v1","phase7","publish"] }
+          }
+        },
+        {
+          "name": "7.2 Poison message → DLQ",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"content\": \"toxic-payload\",\n  \"poison\": true\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase7/publish", "host": ["{{baseUrl}}"], "path": ["api","v1","phase7","publish"] },
+            "description": "Consumer throws AmqpRejectAndDontRequeueException. Message reaches phase7.dlq. DlqInspector logs ERROR."
+          }
+        },
+        {
+          "name": "7.3 Empty content (negative — HTTP 400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"content\": \"\",\n  \"poison\": false\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase7/publish", "host": ["{{baseUrl}}"], "path": ["api","v1","phase7","publish"] }
+          }
+        },
+        {
+          "name": "7.4 Burst 50 poison (Collection Runner)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"content\": \"poison-{{$randomInt}}\",\n  \"poison\": true\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase7/publish", "host": ["{{baseUrl}}"], "path": ["api","v1","phase7","publish"] },
+            "description": "Run 50 iterations. With DlqInspector commented out, watch phase7.dlq depth climb to 50."
+          }
+        },
+        {
+          "name": "7.5 Inspect main queue (see DLX args)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase7.main.queue", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase7.main.queue"] },
+            "description": "Returns: arguments.x-dead-letter-exchange = 'phase7.dlx', arguments.x-dead-letter-routing-key = 'phase7.dlq.key'"
+          }
+        },
+        {
+          "name": "7.6 Inspect DLQ depth",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase7.dlq", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase7.dlq"] }
+          }
+        },
+        {
+          "name": "7.7 Peek a DLQ message (with x-death header)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "body": { "mode": "raw", "raw": "{\n  \"count\": 1,\n  \"ackmode\": \"ack_requeue_true\",\n  \"encoding\": \"auto\"\n}" },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase7.dlq/get", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase7.dlq","get"] },
+            "description": "Returns one message + properties. Look for properties.headers.x-death — array of dead-lettering events with reason='rejected'."
+          }
+        },
+        {
+          "name": "7.8 Purge phase7.dlq",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase7.dlq/contents", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase7.dlq","contents"] }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "Phase 8 - Retry + Backoff",
+      "description": "Stateless retry: 3 attempts with exponential backoff, then DLQ.",
+      "item": [
+        {
+          "name": "8.1 Always succeeds (failUntilAttempt=0)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"content\": \"easy-A\",\n  \"failUntilAttempt\": 0\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase8/send", "host": ["{{baseUrl}}"], "path": ["api","v1","phase8","send"] }
+          }
+        },
+        {
+          "name": "8.2 Recovers on attempt 2 (failUntilAttempt=1)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"content\": \"flake-1\",\n  \"failUntilAttempt\": 1\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase8/send", "host": ["{{baseUrl}}"], "path": ["api","v1","phase8","send"] },
+            "description": "Logs: attempt=1 fail → ~500 ms wait → attempt=2 DONE."
+          }
+        },
+        {
+          "name": "8.3 Recovers on attempt 3 (failUntilAttempt=2)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"content\": \"flake-2\",\n  \"failUntilAttempt\": 2\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase8/send", "host": ["{{baseUrl}}"], "path": ["api","v1","phase8","send"] },
+            "description": "Logs: attempt=1 fail → ~500ms → attempt=2 fail → ~1000ms → attempt=3 DONE."
+          }
+        },
+        {
+          "name": "8.4 Exhausts retries → DLQ (failUntilAttempt=99)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"content\": \"poison-Z\",\n  \"failUntilAttempt\": 99\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase8/send", "host": ["{{baseUrl}}"], "path": ["api","v1","phase8","send"] },
+            "description": "3 attempts (~1.5 s total) → RepublishMessageRecoverer sends to phase8.retry.dlq with x-exception-* headers."
+          }
+        },
+        {
+          "name": "8.5 Empty content (negative — HTTP 400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"content\": \"\",\n  \"failUntilAttempt\": 1\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase8/send", "host": ["{{baseUrl}}"], "path": ["api","v1","phase8","send"] }
+          }
+        },
+        {
+          "name": "8.6 Inspect retry queue (broker sees ONE delivery only)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase8.retry.queue", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase8.retry.queue"] },
+            "description": "message_stats.deliver_get equals number of retries' first attempts (NOT total attempts). Stateless retry = invisible to broker."
+          }
+        },
+        {
+          "name": "8.7 Peek DLQ message (see x-exception-message header)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "body": { "mode": "raw", "raw": "{\n  \"count\": 1,\n  \"ackmode\": \"ack_requeue_true\",\n  \"encoding\": \"auto\"\n}" },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase8.retry.dlq/get", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase8.retry.dlq","get"] },
+            "description": "properties.headers.x-exception-message = 'Forced failure on attempt 3'."
+          }
+        },
+        {
+          "name": "8.8 Purge phase8.retry.dlq",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase8.retry.dlq/contents", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase8.retry.dlq","contents"] }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "Phase 9 - Persistence",
+      "description": "Three-flag durability matrix. Send messages, then restart broker to see what survives.",
+      "item": [
+        {
+          "name": "9.1 Send PERSISTENT to durable queue",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"content\": \"survives-restart-{{$randomInt}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase9/persistent", "host": ["{{baseUrl}}"], "path": ["api","v1","phase9","persistent"] },
+            "description": "delivery_mode=2 + queue durable=true → fully durable."
+          }
+        },
+        {
+          "name": "9.2 Send NON_PERSISTENT to non-durable queue",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"content\": \"will-vanish-{{$randomInt}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase9/transient", "host": ["{{baseUrl}}"], "path": ["api","v1","phase9","transient"] }
+          }
+        },
+        {
+          "name": "9.3 Empty content (negative — HTTP 400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"content\": \"\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase9/persistent", "host": ["{{baseUrl}}"], "path": ["api","v1","phase9","persistent"] }
+          }
+        },
+        {
+          "name": "9.4 Burst 5 persistent (Collection Runner)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"content\": \"P-{{$randomInt}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase9/persistent", "host": ["{{baseUrl}}"], "path": ["api","v1","phase9","persistent"] }
+          }
+        },
+        {
+          "name": "9.5 Burst 5 transient (Collection Runner)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"content\": \"T-{{$randomInt}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/phase9/transient", "host": ["{{baseUrl}}"], "path": ["api","v1","phase9","transient"] }
+          }
+        },
+        {
+          "name": "9.6 Inspect durable queue (messages_persistent count)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase9.durable.queue", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase9.durable.queue"] },
+            "description": "Look for: durable=true, messages_persistent matches messages count."
+          }
+        },
+        {
+          "name": "9.7 Inspect non-durable queue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase9.transient.queue", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase9.transient.queue"] },
+            "description": "durable=false. After 'brew services restart rabbitmq', messages count drops to 0."
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "Phase 10 - Order/Payment/Notification",
+      "description": "Full event-driven mini system using a topic exchange.",
+      "item": [
+        {
+          "name": "10.1 Place approved order (amount=250)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"customerEmail\": \"alice@example.com\",\n  \"amount\": 250\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/orders", "host": ["{{baseUrl}}"], "path": ["api","v1","orders"] },
+            "description": "Logs: order.created → APPROVED → notification ✅."
+          }
+        },
+        {
+          "name": "10.2 Place declined order (amount=1500)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"customerEmail\": \"bob@example.com\",\n  \"amount\": 1500\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/orders", "host": ["{{baseUrl}}"], "path": ["api","v1","orders"] },
+            "description": "Decline threshold is 1000. Logs: order.created → DECLINED → notification ❌."
+          }
+        },
+        {
+          "name": "10.3 Boundary: amount=999.99 (approved)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"customerEmail\": \"boundary@example.com\",\n  \"amount\": 999.99\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/orders", "host": ["{{baseUrl}}"], "path": ["api","v1","orders"] }
+          }
+        },
+        {
+          "name": "10.4 Boundary: amount=1000.00 (declined)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"customerEmail\": \"boundary2@example.com\",\n  \"amount\": 1000\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/orders", "host": ["{{baseUrl}}"], "path": ["api","v1","orders"] }
+          }
+        },
+        {
+          "name": "10.5 Bad email (negative — HTTP 400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"customerEmail\": \"not-an-email\",\n  \"amount\": 250\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/orders", "host": ["{{baseUrl}}"], "path": ["api","v1","orders"] },
+            "description": "@Email validation rejects."
+          }
+        },
+        {
+          "name": "10.6 Negative amount (negative — HTTP 400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"customerEmail\": \"a@b.com\",\n  \"amount\": -10\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/orders", "host": ["{{baseUrl}}"], "path": ["api","v1","orders"] }
+          }
+        },
+        {
+          "name": "10.7 Zero amount (negative — HTTP 400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"customerEmail\": \"a@b.com\",\n  \"amount\": 0\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/orders", "host": ["{{baseUrl}}"], "path": ["api","v1","orders"] },
+            "description": "@Positive rejects zero. Use @PositiveOrZero if zero should pass."
+          }
+        },
+        {
+          "name": "10.8 Missing email (negative — HTTP 400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"amount\": 250\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/orders", "host": ["{{baseUrl}}"], "path": ["api","v1","orders"] }
+          }
+        },
+        {
+          "name": "10.9 Burst x 10 random orders (Collection Runner)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"customerEmail\": \"cust-{{$randomInt}}@example.com\",\n  \"amount\": {{$randomInt}}\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/orders", "host": ["{{baseUrl}}"], "path": ["api","v1","orders"] },
+            "description": "10 iterations. Watch parallel HTTP responses + serial PaymentService processing (default concurrency=1)."
+          }
+        },
+        {
+          "name": "10.10 Inspect topic exchange bindings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/exchanges/%2F/ecommerce.events/bindings/source", "host": ["{{rabbitMgmt}}"], "path": ["api","exchanges","%2F","ecommerce.events","bindings","source"] },
+            "description": "Should return 3 bindings: order.created → payment.queue, order.paid + order.payment_failed → notification.queue."
+          }
+        },
+        {
+          "name": "10.11 Inspect payment queue (resilience demo)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase10.payment.queue", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase10.payment.queue"] },
+            "description": "Comment @RabbitListener on PaymentService.onOrderCreated, restart, place orders → messages climb here."
+          }
+        },
+        {
+          "name": "10.12 Inspect notification queue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase10.notification.queue", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase10.notification.queue"] }
+          }
+        },
+        {
+          "name": "10.13 Purge phase10.payment.queue",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "auth": { "type": "basic", "basic": [ { "key":"username","value":"guest","type":"string" }, { "key":"password","value":"guest","type":"string" } ] },
+            "url": { "raw": "{{rabbitMgmt}}/api/queues/%2F/phase10.payment.queue/contents", "host": ["{{rabbitMgmt}}"], "path": ["api","queues","%2F","phase10.payment.queue","contents"] }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl",     "value": "http://localhost:8080" },
+    { "key": "rabbitMgmt",  "value": "http://localhost:15672" }
+  ]
+}
